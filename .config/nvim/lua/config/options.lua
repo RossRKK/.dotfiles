@@ -36,6 +36,11 @@ opt.mouse = "a" -- <leader>um turns it off
 
 opt.swapfile = false
 
+if vim.g.neovide and vim.fn.has("mac") == 1 then
+  -- Left Option sends <M-…> to nvim; right Option still composes ∫, é, etc.
+  vim.g.neovide_input_macos_option_key_is_meta = "only_left"
+end
+
 opt.autoread = true
 
 opt.clipboard = "unnamedplus"
