@@ -7,66 +7,17 @@ local state = require("util.workspace_state")
 local A = "5acea7d5-42e4-48ab-bae8-c06adaa57027"
 local B = "d19ff978-d52f-4cc4-91c4-54ec57bbc5bf"
 
-describe("workspace_state.next_state", function()
-  local cases = {
-    {
-      name = "merges this nvim's projects into another nvim's",
-      stored = { ["/neovide/proj"] = { slot = 1, session = B } },
-      mine = {},
-      now = { ["/term/proj"] = { slot = 1, session = A } },
-      want = {
-        ["/neovide/proj"] = { slot = 1, session = B },
-        ["/term/proj"] = { slot = 1, session = A },
-      },
-    },
-    {
-      name = "lets this nvim's save win for a project both have",
-      stored = { ["/p"] = { slot = 2, session = B } },
-      mine = {},
-      now = { ["/p"] = { slot = 1, session = A } },
-      want = { ["/p"] = { slot = 1, session = A } },
-    },
-    {
-      name = "drops a project this nvim closed, keeping the other nvim's",
-      stored = { ["/closed"] = { slot = 2, session = A }, ["/other"] = { slot = 1, session = B } },
-      mine = { ["/closed"] = true, ["/kept"] = true },
-      now = { ["/kept"] = { slot = 1 } },
-      want = { ["/other"] = { slot = 1, session = B }, ["/kept"] = { slot = 1 } },
-    },
-    {
-      name = "keeps the last session while the project's agent is absent",
-      stored = { ["/p"] = { slot = 1, session = A } },
-      mine = { ["/p"] = true },
-      now = { ["/p"] = { slot = 1 } },
-      want = nil,
-    },
-    {
-      name = "takes a new session (after /clear) over the stored one",
-      stored = { ["/p"] = { slot = 1, session = A } },
-      mine = { ["/p"] = true },
-      now = { ["/p"] = { slot = 1, session = B } },
-      want = { ["/p"] = { slot = 1, session = B } },
-    },
-    {
-      name = "writes nothing from an nvim that never had a workspace (nested, text mode)",
-      stored = { ["/p"] = { slot = 1, session = A } },
-      mine = {},
-      now = {},
-      want = nil,
-    },
-    {
-      name = "writes nothing when nothing changed",
-      stored = { ["/p"] = { slot = 1, session = A } },
-      mine = { ["/p"] = true },
-      now = { ["/p"] = { slot = 1, session = A } },
-      want = nil,
-    },
-  }
-  for _, c in ipairs(cases) do
-    it(c.name, function()
-      assert.same(c.want, state.next_state(c.stored, c.mine, c.now))
-    end)
-  end
+describe("workspace_state.with_sessions", function()
+  it("keeps the last session seen while the project's agent reports none", function()
+    assert.same({ ["/p"] = { slot = 1, session = A } }, state.with_sessions({ ["/p"] = { slot = 1 } }, { ["/p"] = A }))
+  end)
+
+  it("takes the session the agent reports (after /clear) over the last one seen", function()
+    assert.same(
+      { ["/p"] = { slot = 1, session = B } },
+      state.with_sessions({ ["/p"] = { slot = 1, session = B } }, { ["/p"] = A })
+    )
+  end)
 end)
 
 describe("workspace_state.restorable", function()
@@ -160,6 +111,19 @@ describe("workspace_state on disk", function()
     assert.equals(0, vim.fn.filereadable(file))
   end)
 
+  it("leaves the last session alone from an nvim that never opens a workspace", function()
+    write({ [dir .. "/one"] = { slot = 1, session = A } })
+    state.save()
+    assert.same({ [dir .. "/one"] = { slot = 1, session = A } }, stored())
+  end)
+
+  it("replaces the last session with the first workspace opened without resuming", function()
+    write({ [dir .. "/one"] = { slot = 1, session = A } })
+    sessions[workspace_tab(dir .. "/two", 1)] = B
+    state.save()
+    assert.same({ [dir .. "/two"] = { slot = 1, session = B } }, stored())
+  end)
+
   it("drops a workspace closed on purpose", function()
     workspace_tab(dir .. "/one", 1)
     workspace_tab(dir .. "/two", 2)
@@ -187,34 +151,6 @@ describe("workspace_state on disk", function()
     assert.same({ [dir .. "/one"] = { slot = 1, session = A } }, stored())
   end)
 
-  it("reads a session saved with the client it ran in as its id", function()
-    write({ [dir .. "/one"] = { slot = 1, session = { id = A, client = "terminal" } } })
-    sessions[workspace_tab(dir .. "/two", 2)] = B
-    state.save()
-    assert.same({
-      [dir .. "/one"] = { slot = 1, session = A },
-      [dir .. "/two"] = { slot = 2, session = B },
-    }, stored())
-  end)
-
-  it("drops a session it cannot read", function()
-    write({ [dir .. "/one"] = { slot = 1, session = "not a session id" } })
-    sessions[workspace_tab(dir .. "/two", 2)] = B
-    state.save()
-    assert.same({ slot = 1 }, stored()[dir .. "/one"])
-  end)
-
-  it("forgets every saved workspace not open here, keeping the open ones", function()
-    write({ [dir .. "/one"] = { slot = 1, session = A }, [dir .. "/two"] = { slot = 2, session = B } })
-    workspace_tab(dir .. "/one", 1)
-    vim.cmd("WorkspaceForget")
-    assert.same({ [dir .. "/one"] = { slot = 1, session = A } }, stored())
-    vim.cmd("tabclose")
-    state.save()
-    vim.cmd("WorkspaceForget")
-    assert.same({}, stored())
-  end)
-
   describe("restore", function()
     local opened
 
@@ -224,6 +160,7 @@ describe("workspace_state on disk", function()
       opened = {}
       workspace.open = function(path, opts)
         opened[#opened + 1] = { dir = path, resume = opts.resume, slot = opts.slot }
+        workspace_tab(path, opts.slot)
       end
       write({
         [dir .. "/one"] = { slot = 1, session = A },
@@ -245,10 +182,30 @@ describe("workspace_state on disk", function()
       }, opened)
     end)
 
-    it("drops a project whose directory is gone from the file", function()
+    it("saves the resumed projects with their sessions, and one opened after them", function()
+      vim.fn.mkdir(dir .. "/four", "p")
       state.restore()
-      assert.is_nil(stored()[dir .. "/gone"])
-      assert.is_not_nil(stored()[dir .. "/two"])
+      workspace_tab(dir .. "/four", 5)
+      state.save()
+      assert.same({
+        [dir .. "/one"] = { slot = 1, session = A },
+        [dir .. "/two"] = { slot = 2, session = B },
+        [dir .. "/three"] = { slot = 3 },
+        [dir .. "/four"] = { slot = 5 },
+      }, stored())
+    end)
+
+    it("resumes no session for one it cannot read", function()
+      write({ [dir .. "/one"] = { slot = 1, session = "not a session id" } })
+      state.restore()
+      assert.same({ { dir = dir .. "/one", slot = 1 } }, opened)
+    end)
+
+    it("still resumes the last session once a fresh workspace has replaced it on disk", function()
+      workspace_tab(dir .. "/one", 1)
+      state.save()
+      state.restore()
+      assert.same({ { dir = dir .. "/two", slot = 2, resume = B }, { dir = dir .. "/three", slot = 3 } }, opened)
     end)
   end)
 end)

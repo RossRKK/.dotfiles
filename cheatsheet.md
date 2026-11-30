@@ -388,24 +388,27 @@ terminal — **switches to the tab** if that exact directory is already open as 
 workspace, rather than opening a duplicate. A subdirectory of an open project
 still gets its own tab.
 
-**Resuming workspaces after a restart.** Every nvim keeps its open workspaces in
-`~/.local/state/nvim/workspaces.json`: each project's directory, its number and
-terminal 1's Claude session. Neovide and terminal nvim share the file without
-wiping each other's projects. A project leaves it only when you close its tab
-(`Space+tx`, `Space+tX`); quitting nvim, a crash or a WSL shutdown keep them all.
+**Resuming workspaces after a restart.** nvim keeps the last session's
+workspaces in `~/.local/state/nvim/workspaces.json`: each project's directory,
+its number and terminal 1's Claude session. The first workspace an nvim opens,
+however it is opened, starts a new session there: the file then holds only this
+nvim's workspaces, so a run you chose not to resume is never mixed into the next
+Resume. A second nvim running alongside (Neovide and terminal) takes the file
+over the same way; the last one to change its tabs is the session saved. A
+project leaves it when you close its tab (`Space+tx`, `Space+tX`); quitting
+nvim, a crash or a WSL shutdown keep them all. An nvim that never opens a
+workspace (nested, text mode) leaves the file alone.
 On the start screen of a bare `nvim`, **`s` Resume** (or `:WorkspaceRestore`
-from anywhere) reopens every saved project not already open here, under its old
+from anywhere, even after opening something else first) reopens every project of
+the session before this nvim's that isn't already open here, under its old
 number where that is free, and terminal 1's agent chat loads its Claude session,
 history and all, in the directory the session started in, even one that ran in
 the Claude TUI. Its name and colour come back
 with it. A session whose transcript is gone falls back to the directory's newest
 conversation, and a project whose
-directory is gone (a removed worktree) is skipped and forgotten. Nothing resumes
+directory is gone (a removed worktree) is skipped. Nothing resumes
 on its own, so a second or nested nvim never starts duplicate agents. Only
 terminal 1 comes back: other terminals' jobs and the open files don't.
-`:WorkspaceForget` drops every saved project not open in this nvim, so the next
-Resume has nothing of them to reopen; another running nvim saves its own open
-projects again the next time its tabs change.
 
 ---
 

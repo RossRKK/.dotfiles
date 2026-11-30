@@ -1,8 +1,8 @@
--- The workspaces each nvim has open, kept on disk so a restart can bring them back with their Claude sessions.
+-- The workspaces of the last nvim session, kept on disk so a restart can bring them back with their Claude sessions.
 --
--- One file shared by every nvim (terminal and Neovide), keyed by project
--- directory: a save merges this nvim's projects in and drops only the ones this
--- nvim closed, so two editors never wipe each other's entries.
+-- The file always holds one session: the first nvim to open a workspace takes
+-- it over, keeping what it held only for Resume to read, and from then on
+-- writes just its own workspaces. A second nvim's saves replace the first's.
 
 local M = {}
 
@@ -20,18 +20,21 @@ local options = {
   claude_projects = vim.fn.expand("~/.claude/projects"),
 }
 
--- The dirs this nvim held at its last save: one gone from its tabs since was closed here.
-local mine = {}
+-- The session before this one, read when this nvim takes the file over; nil until then.
+---@type workspace_state.Projects?
+local previous
+-- dir -> the last session id seen for it: an agent gone quiet (dying before nvim at a shutdown) still has a conversation to resume.
+local sessions = {}
 -- Set from VimLeavePre on: tabs and agents vanishing during exit aren't closes.
 local leaving = false
 
-local collect, load, write, forget, parse_session, valid_session, real
+local collect, load, write, take_over, parse_session, valid_session, real
 
---- Set once at startup (init.lua): watch the workspaces and add :WorkspaceRestore and :WorkspaceForget.
+--- Set once at startup (init.lua): watch the workspaces and add :WorkspaceRestore.
 ---@param opts? workspace_state.Options
 function M.setup(opts)
   options = vim.tbl_extend("force", options, opts or {})
-  mine, leaving = {}, false
+  previous, sessions, leaving = nil, {}, false
   local group = vim.api.nvim_create_augroup("workspace_state", { clear = true })
   local queued = false
   local function queue_save()
@@ -62,90 +65,69 @@ function M.setup(opts)
   })
   vim.api.nvim_create_user_command("WorkspaceRestore", function()
     M.restore()
-  end, { desc = "Reopen every saved workspace not open here, resuming its Claude" })
-  vim.api.nvim_create_user_command("WorkspaceForget", function()
-    M.forget()
-  end, { desc = "Forget every saved workspace not open here" })
+  end, { desc = "Reopen the last session's workspaces not open here, resuming their Claudes" })
 end
 
---- Merge this nvim's workspaces into the file.
+--- Write this nvim's workspaces as the session to resume.
 function M.save()
   if leaving then
     return
   end
   local now = collect()
-  local stored = load()
-  local merged = M.next_state(stored, mine, now)
-  mine = {}
-  for dir in pairs(now) do
-    mine[dir] = true
+  -- An nvim that never opens a workspace (nested, text mode) leaves the last session alone.
+  if not previous and vim.tbl_isempty(now) then
+    return
   end
-  if merged then
-    write(merged)
+  take_over()
+  local projects = M.with_sessions(now, sessions)
+  for dir, p in pairs(projects) do
+    sessions[dir] = p.session
+  end
+  if not vim.deep_equal(projects, load()) then
+    write(projects)
   end
 end
 
---- Reopen every saved project not open here, each resuming its Claude session;
---- a project whose directory is gone is dropped from the file.
+--- Reopen the previous session's projects not open here, each resuming its Claude session.
 ---@param opts? { drop_buf?: integer } take over the current tabpage (the dashboard's) for the first one
 function M.restore(opts)
   opts = opts or {}
   local workspace = require("config.workspace")
-  local plan = M.restorable(load(), function(dir)
+  local plan = M.restorable(take_over(), function(dir)
     return workspace.find(dir) ~= nil
   end, function(dir)
     return vim.fn.isdirectory(dir) == 1
   end)
   local drop_buf = opts.drop_buf
   for _, p in ipairs(plan.open) do
+    local resume = M.resumable(p.session, options.claude_projects)
+    sessions[p.dir] = resume
     workspace.open(p.dir, {
       tab = drop_buf == nil,
       drop_buf = drop_buf,
       background = drop_buf == nil,
       slot = p.slot,
-      resume = M.resumable(p.session, options.claude_projects),
+      resume = resume,
     })
     drop_buf = nil
   end
   if #plan.gone > 0 then
-    forget(plan.gone)
     vim.notify("gone, so not resumed: " .. table.concat(plan.gone, ", "), vim.log.levels.WARN)
   elseif #plan.open == 0 then
     vim.notify("no saved workspaces to resume", vim.log.levels.INFO)
   end
 end
 
---- Drop every saved project not open in this nvim, so the next restore has nothing of them to reopen.
-function M.forget()
-  local now = collect()
-  local gone = vim.tbl_filter(function(dir)
-    return not now[dir]
-  end, vim.tbl_keys(load()))
-  forget(gone)
-  vim.notify(("forgot %d saved workspace(s)"):format(#gone), vim.log.levels.INFO)
-end
-
---- What the file should hold after this nvim's save, or nil when nothing needs writing.
----@param stored workspace_state.Projects the file as it is now
----@param mine_before table<string, true> the dirs this nvim held at its last save
+--- `now` with each project's last known session filled in where its agent reports none.
 ---@param now workspace_state.Projects this nvim's workspaces
----@return workspace_state.Projects?
-function M.next_state(stored, mine_before, now)
-  local merged = vim.deepcopy(stored)
-  for dir in pairs(mine_before) do
-    if not now[dir] then
-      merged[dir] = nil
-    end
-  end
+---@param known table<string, string> dir -> the last session id seen for it
+---@return workspace_state.Projects
+function M.with_sessions(now, known)
+  local projects = {}
   for dir, p in pairs(now) do
-    -- An agent gone quiet (dying before nvim at a shutdown) still has a conversation to resume.
-    local session = p.session or (stored[dir] and stored[dir].session)
-    merged[dir] = { slot = p.slot, session = session }
+    projects[dir] = { slot = p.slot, session = p.session or known[dir] }
   end
-  if vim.deep_equal(merged, stored) then
-    return nil
-  end
-  return merged
+  return projects
 end
 
 ---@class workspace_state.Restorable: workspace_state.Project
@@ -241,14 +223,11 @@ function write(projects)
   vim.uv.fs_rename(tmp, options.file)
 end
 
---- Drop `dirs` from the file.
----@param dirs string[]
-function forget(dirs)
-  local stored = load()
-  for _, dir in ipairs(dirs) do
-    stored[dir] = nil
-  end
-  write(stored)
+--- The previous session, read from the file the first time this nvim saves or restores.
+---@return workspace_state.Projects
+function take_over()
+  previous = previous or load()
+  return previous
 end
 
 --- A stored session's id; a table is a file saved when entries also named the client the session ran in.
