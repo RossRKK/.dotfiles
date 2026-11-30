@@ -27,7 +27,7 @@ local leaving = false
 
 local collect, load, write, forget, parse_session, valid_session, real
 
---- Set once at startup (init.lua): watch the workspaces and add :WorkspaceRestore.
+--- Set once at startup (init.lua): watch the workspaces and add :WorkspaceRestore and :WorkspaceForget.
 ---@param opts? workspace_state.Options
 function M.setup(opts)
   options = vim.tbl_extend("force", options, opts or {})
@@ -63,6 +63,9 @@ function M.setup(opts)
   vim.api.nvim_create_user_command("WorkspaceRestore", function()
     M.restore()
   end, { desc = "Reopen every saved workspace not open here, resuming its Claude" })
+  vim.api.nvim_create_user_command("WorkspaceForget", function()
+    M.forget()
+  end, { desc = "Forget every saved workspace not open here" })
 end
 
 --- Merge this nvim's workspaces into the file.
@@ -110,6 +113,16 @@ function M.restore(opts)
   elseif #plan.open == 0 then
     vim.notify("no saved workspaces to resume", vim.log.levels.INFO)
   end
+end
+
+--- Drop every saved project not open in this nvim, so the next restore has nothing of them to reopen.
+function M.forget()
+  local now = collect()
+  local gone = vim.tbl_filter(function(dir)
+    return not now[dir]
+  end, vim.tbl_keys(load()))
+  forget(gone)
+  vim.notify(("forgot %d saved workspace(s)"):format(#gone), vim.log.levels.INFO)
 end
 
 --- What the file should hold after this nvim's save, or nil when nothing needs writing.

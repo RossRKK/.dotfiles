@@ -403,6 +403,9 @@ conversation, and a project whose
 directory is gone (a removed worktree) is skipped and forgotten. Nothing resumes
 on its own, so a second or nested nvim never starts duplicate agents. Only
 terminal 1 comes back: other terminals' jobs and the open files don't.
+`:WorkspaceForget` drops every saved project not open in this nvim, so the next
+Resume has nothing of them to reopen; another running nvim saves its own open
+projects again the next time its tabs change.
 
 ---
 

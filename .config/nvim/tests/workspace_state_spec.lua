@@ -204,6 +204,17 @@ describe("workspace_state on disk", function()
     assert.same({ slot = 1 }, stored()[dir .. "/one"])
   end)
 
+  it("forgets every saved workspace not open here, keeping the open ones", function()
+    write({ [dir .. "/one"] = { slot = 1, session = A }, [dir .. "/two"] = { slot = 2, session = B } })
+    workspace_tab(dir .. "/one", 1)
+    vim.cmd("WorkspaceForget")
+    assert.same({ [dir .. "/one"] = { slot = 1, session = A } }, stored())
+    vim.cmd("tabclose")
+    state.save()
+    vim.cmd("WorkspaceForget")
+    assert.same({}, stored())
+  end)
+
   describe("restore", function()
     local opened
 
