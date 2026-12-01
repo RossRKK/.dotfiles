@@ -165,11 +165,11 @@
     "nitpick": {
       "flake": false,
       "locked": {
-        "lastModified": 1796134224,
-        "narHash": "sha256-b9c2FS8oDSgVgprD+71caCSDyTofokVxfNy16/oUxAE=",
+        "lastModified": 1796135273,
+        "narHash": "sha256-SbHxHvSkNcicyBR8rEwEvBKJKdVSCBTr2Ft9+k1TXXQ=",
         "owner": "RossRKK",
         "repo": "nitpick.nvim",
-        "rev": "73c58d760a4732915e08eac48518b3ece46feb6e",
+        "rev": "e35f998ce9b0d91ff4ceddebf1132b701245e99f",
         "type": "github"
       },
       "original": {
@@ -380,11 +380,11 @@
     "triage": {
       "flake": false,
       "locked": {
-        "lastModified": 1795626803,
-        "narHash": "sha256-d3Y83cf2fLgNlVLi7/8C07TjPQKMxXSgPtMEhqUYQko=",
+        "lastModified": 1796135172,
+        "narHash": "sha256-+lBAWIc7s8MZf6S25kYGVTmhEfCkJzxJoJ9jG0pRTog=",
         "owner": "RossRKK",
         "repo": "triage.nvim",
-        "rev": "ddf810253f95fd62ec420eb712010b9594588b45",
+        "rev": "375fd5309bdfed5191d4012f43e9d0e1ad69bc68",
         "type": "github"
       },
       "original": {
