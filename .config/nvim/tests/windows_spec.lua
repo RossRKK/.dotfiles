@@ -114,6 +114,13 @@ describe("a placeholder's held height", function()
     assert.is_false(vim.wo[main].winfixheight)
   end)
 
+  it("lets go of the window when asked, for a placeholder that wants the room", function()
+    windows.hold_height(main, 2)
+    windows.let_go(main)
+    assert.is_false(vim.wo[main].winfixheight)
+    assert.is_true(vim.api.nvim_win_is_valid(companion), "its companions stay")
+  end)
+
   it("leaves a window with no companion under it at its height", function()
     vim.api.nvim_win_close(companion, true)
     local height = vim.api.nvim_win_get_height(main)

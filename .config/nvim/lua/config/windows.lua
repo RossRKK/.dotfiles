@@ -84,6 +84,12 @@ function M.hold_height(win, height)
   vim.w[win][HELD] = true
 end
 
+--- Let go of the height hold_height held `win` at, for a placeholder that now wants the room.
+---@param win integer
+function M.let_go(win)
+  release(win)
+end
+
 --- Mark `win` as a companion of main window `under`, standing for the buffer it shows now.
 ---@param win integer
 ---@param under integer

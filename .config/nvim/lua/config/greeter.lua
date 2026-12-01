@@ -152,60 +152,72 @@ function M.has_queue(root)
   return entry ~= nil and entry.items ~= nil
 end
 
---- Fill `win`'s greeter and the windows around it, top to bottom: the detail
---- taking the room, the queue's counts held to their lines, the todo list
---- keeping a share. The detail is the branch's PR, else the repo's whole queue
---- (nitpick's queue buffer) once fetched; without either the todo list takes
---- the room.
+--- Fill `win`'s greeter and the windows around it, top to bottom, the todo
+--- list always last, keeping a share:
+---   * a branch with a PR: the PR taking the room, then the queue's counts
+---     held to their lines;
+---   * without a PR, once the repo's queue is fetched: the greeter itself shows
+---     the whole queue (nitpick's queue view, the counts in its headings),
+---     taking the room;
+---   * otherwise (no GitHub remote, not a repo): the counts, the todo list
+---     taking the room.
 ---@param win integer
 ---@param todo_file string
 function lay_out(win, todo_file)
   local buf = vim.api.nvim_win_get_buf(win)
   local root = vim.b[buf].greeter_root
   local tab = vim.api.nvim_win_get_tabpage(win)
-  M.draw(buf, M.queue_rows(root), vim.api.nvim_win_get_width(win))
   local pr = M.branch_pr(root)
-  local detail_buf, fresh = nil, false
+  local queues = require("nitpick.queue_buffer")
+  local whole_queue = not pr and M.has_queue(root)
+  local share = whole_queue and not queues.attached(buf)
+  if whole_queue then
+    queues.attach(buf, root)
+  else
+    queues.detach(buf)
+    M.draw(buf, M.queue_rows(root), vim.api.nvim_win_get_width(win))
+  end
+  local pr_buf, fresh = nil, false
   if pr then
-    detail_buf, fresh = pr_buffer(pr)
-  elseif M.has_queue(root) then
-    detail_buf, fresh = require("nitpick.queue_buffer").buffer(root), true
+    pr_buf, fresh = pr_buffer(pr)
   end
   local todo_win = require("config.todo").window(tab, todo_file)
 
-  local detail_win, shown = place(tab, "detail", detail_buf, win, { split = "above", win = win })
-  -- A PR coming back into view may be stale; the queue redraws itself as it refreshes.
-  if pr and shown and not fresh then
-    require("nitpick.pr_buffer").refresh(detail_buf)
+  local pr_win, shown = place(tab, "pr", pr_buf, win, { split = "above", win = win })
+  if shown and not fresh then
+    require("nitpick.pr_buffer").refresh(pr_buf)
   end
 
   for option, value in pairs(PANE_WO) do
     vim.wo[win][0][option] = value
   end
-  if detail_win then
-    size_column(detail_win, win, todo_win, shown == "opened")
+  if pr_win then
+    size_column(pr_win, { { win, vim.api.nvim_buf_line_count(buf) } }, todo_win, shown == "opened")
+  elseif whole_queue then
+    size_column(win, {}, todo_win, share)
   end
   if todo_win then
-    vim.wo[todo_win].winfixheight = detail_win ~= nil
+    vim.wo[todo_win].winfixheight = pr_win ~= nil or whole_queue
   end
-  require("config.windows").hold_height(win, vim.api.nvim_buf_line_count(buf))
+  if whole_queue then
+    require("config.windows").let_go(win)
+  else
+    require("config.windows").hold_height(win, vim.api.nvim_buf_line_count(buf))
+  end
 end
 
---- Size the detail's column, top to bottom: the detail to what is left, the queue to its
---- rows, the todo list to its height (a third of the room when the detail has just
---- opened). Set explicitly, top down, the last window taking what is left: with
---- some windows fixed, nvim hands a resize's spare rows to whichever neighbour
---- it picks, not to the detail.
----@param detail_win integer
----@param queue_win integer
+--- Size a column, top to bottom: `fill` to what is left, each of `held` to its
+--- rows, the todo list to its height (a third of the room when `share`, as
+--- `fill` has just come). Set explicitly, top down, the last window taking what
+--- is left: with some windows fixed, nvim hands a resize's spare rows to
+--- whichever neighbour it picks, not to `fill`.
+---@param fill integer
+---@param held { [1]: integer, [2]: integer }[] windows under `fill` and their rows
 ---@param todo_win integer?
 ---@param share boolean
-function size_column(detail_win, queue_win, todo_win, share)
-  local detail_entry = { detail_win }
-  local entries = {
-    detail_entry,
-    { queue_win, vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(queue_win)) },
-  }
+function size_column(fill, held, todo_win, share)
+  local fill_entry = { fill }
+  local entries = vim.list_extend({ fill_entry }, held)
   local total, fixed = 0, 0
   for _, entry in ipairs(entries) do
     total = total + vim.api.nvim_win_get_height(entry[1])
@@ -218,7 +230,7 @@ function size_column(detail_win, queue_win, todo_win, share)
     entries[#entries + 1] = { todo_win, todo }
     fixed = fixed + todo
   end
-  detail_entry[2] = math.max(1, total - fixed)
+  fill_entry[2] = math.max(1, total - fixed)
   for _, entry in ipairs(entries) do
     vim.wo[entry[1]].winfixheight = false
   end
@@ -310,7 +322,7 @@ function branch_pr_buffer(root)
 end
 
 -- The windows above the queue, by the part of the greeter they show.
----@alias greeter.Part "detail"
+---@alias greeter.Part "pr"
 
 --- `tab`'s window showing `part`, if it has one.
 ---@param tab integer
@@ -889,6 +901,8 @@ end
 --- commit messages, and the bare-nvim startup dashboard are untouched.
 function M.setup()
   local group = vim.api.nvim_create_augroup("workspace_greeter", { clear = true })
+  -- The queue view is markdown: parsed as such, render-markdown draws it (plugins/render-markdown.lua).
+  vim.treesitter.language.register("markdown", "greeter")
 
   -- The git-directory watchers (M.watch) are what actually keep the overview
   -- current -- they catch a commit, rebase or fetch whoever made it. These

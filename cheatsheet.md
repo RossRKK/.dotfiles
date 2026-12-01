@@ -186,19 +186,22 @@ to it. It's a stack of windows, top to bottom:
    its author), `Space+rc` comments on the PR, both in the compose box. It
    refreshes itself when the branch or HEAD moves, unless it holds unsaved
    edits. `:NitpickPr [n]` opens any PR the same way.
-
-   Without a PR, the repo's whole queue takes this place once it has been
-   fetched from GitHub: the review queue and my PRs, each by tier, as in the
-   pickers, each row with its `+adds -dels`. `Enter` opens the PR under the
-   cursor as the pickers do (a worktree tab, in review mode), `gx` opens it in
-   the browser, and `Alt+c`/`Alt+x` mark a review-queue PR replied or mute it.
-   It redraws as the queue refreshes.
 2. **Review queue** — the [review queue](#review-queue-spacerq) and
    [my PRs](#my-prs-spacerm) counts, held to their height. It doesn't depend on
    the branch.
+
+   Without a PR, once the queue has been fetched from GitHub, this is the
+   whole queue instead, taking the room, rendered as markdown: a `#` heading
+   per list with its counts by tier, a `##` per tier, then each PR as a `###`
+   (number and title), its author and why it's there, and its diff line
+   (`+adds -dels`, bar and legend by review tier). Your team's PRs are only
+   counted, so what's on you stays near the top (`Space+rq` lists them).
+   `Enter` on any of a PR's lines opens it as the pickers do (a worktree tab,
+   in review mode), `gx` opens it in the browser, and `Alt+c`/`Alt+x` mark a
+   review-queue PR replied or mute it. It redraws as the queue refreshes.
 3. **Todo list** — `~/todo.md`, the real file, so edit it there. It keeps a
    third of the room under the PR or the queue, and fills everything below the
-   counts without either.
+   counts otherwise.
 
 In a repo with no GitHub remote, and outside a git repo, the greeter is just
 the counts and the todo list. The windows around the counts close as soon as anything takes the

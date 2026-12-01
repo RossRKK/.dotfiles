@@ -18,19 +18,16 @@ function M.setup()
     open = function(pr, dir, list, verdict)
       M.open(pr, dir, M.open_mode(list == "mine", verdict))
     end,
-    columns = M.size_columns,
+    details = M.size_details,
   })
 end
 
---- A PR's diff size as the queue buffer's column: "+12 -3", nothing until sized.
+--- A PR's diff line in the queue buffer: its size by review tier, counts, bar and
+--- legend, as the PR's own header shows it; none until sized.
 ---@param pr nitpick.queue.PR
----@return { [1]: string, [2]: string? }[]
-function M.size_columns(pr)
-  if not pr.size then
-    return {}
-  end
-  local adds, dels = review_size.counts(pr.size)
-  return { { adds, "Added" }, { " " }, { dels, "Removed" } }
+---@return { [1]: string, [2]: string? }[][]
+function M.size_details(pr)
+  return pr.size and { review_size.chunks(pr.size, "Comment") } or {}
 end
 
 -- ---------------------------------------------------------------------------
