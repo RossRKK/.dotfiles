@@ -284,6 +284,23 @@ map("n", "gF", function()
   goto_file_main("F")
 end, { desc = "Goto file:line under cursor (main window)" })
 
+-- gx: on a PR number ("#123", "owner/repo#123", a PR URL's), open that PR in the
+-- browser, a bare number in the workspace's repo; anywhere else, the builtin gx.
+-- A strict superset: the builtin would open nothing, or only the URL, there.
+local builtin_gx = vim.fn.maparg("gx", "n", false, true)
+map("n", "gx", function()
+  local pr_numbers = require("config.pr_numbers")
+  local match = pr_numbers.under_cursor()
+  if match then
+    return pr_numbers.browse(match, vim.fn.getcwd())
+  end
+  if builtin_gx.callback then
+    builtin_gx.callback()
+  else
+    vim.cmd("normal! gx")
+  end
+end, { desc = "Open the PR, URL or path under the cursor" })
+
 -- <leader>o: open (goto) the path held in a register, in the main window.
 -- Register-aware the Vim way — `"a<leader>o` reads register a; a bare <leader>o
 -- reads the unnamed register, which here is the system clipboard (clipboard=

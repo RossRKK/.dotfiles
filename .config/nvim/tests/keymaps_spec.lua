@@ -171,3 +171,50 @@ describe("gf/gF", function()
     assert.same({ 3, 0 }, vim.api.nvim_win_get_cursor(0))
   end)
 end)
+
+-- gx and gd on a PR number open the PR; anywhere else they are what they were.
+describe("PR numbers under gx and gd", function()
+  local saved, browsed, opened
+
+  before_each(function()
+    require("config.keymaps")
+    local pr_numbers = require("config.pr_numbers")
+    saved = { browse = pr_numbers.browse, open = pr_numbers.open, ui_open = vim.ui.open }
+    browsed, opened = nil, nil
+    pr_numbers.browse = function(match, root)
+      browsed = { match[3], root }
+    end
+    pr_numbers.open = function(match, root)
+      opened = { match[3], root }
+    end
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.ui.open = function(path, _)
+      opened = path
+      return nil, nil
+    end
+    vim.cmd("enew!")
+  end)
+
+  after_each(function()
+    local pr_numbers = require("config.pr_numbers")
+    pr_numbers.browse, pr_numbers.open, vim.ui.open = saved.browse, saved.open, saved.ui_open
+    vim.cmd("bwipeout!")
+  end)
+
+  local function on(line, col, keys)
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { line })
+    vim.api.nvim_win_set_cursor(0, { 1, col })
+    vim.cmd("normal " .. keys)
+  end
+
+  it("gx opens the PR under the cursor in the browser, in the workspace's repo", function()
+    on("fixed in #12", 10, "gx")
+    assert.same({ 12, vim.fn.getcwd() }, browsed)
+  end)
+
+  it("gx off a PR number still opens what is under the cursor", function()
+    on("see https://example.com/a", 6, "gx")
+    assert.is_nil(browsed)
+    assert.equals("https://example.com/a", opened)
+  end)
+end)

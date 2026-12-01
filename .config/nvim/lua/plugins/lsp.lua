@@ -164,8 +164,13 @@ return {
 
       -- Chooses at call time, so gd's FileType and LspAttach mappings are interchangeable.
       local function go_to_definition()
-        local url = require("util.markdown_links").url_at(0, vim.api.nvim_win_get_cursor(0))
-        if url then
+        local pr_numbers = require("config.pr_numbers")
+        local pr = pr_numbers.under_cursor()
+        local url = not pr and require("util.markdown_links").url_at(0, vim.api.nvim_win_get_cursor(0))
+        if pr then
+          -- A PR number opens as nitpick's PR buffer, a bare one in the workspace's repo.
+          pr_numbers.open(pr, vim.fn.getcwd())
+        elseif url then
           local _, err = vim.ui.open(url)
           if err then
             vim.notify(err, vim.log.levels.ERROR)
