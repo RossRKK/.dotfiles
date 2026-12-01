@@ -245,10 +245,18 @@ end
 ---@return greeter.Chunk[][]
 function M.queue_rows(root)
   local rq = require("nitpick.queue")
+  local counts = rq.counts(root)
   local rows = vim.tbl_filter(function(row)
     return row ~= false
-  end, { M.queue_line(rq.counts(root)) or false, M.mine_line(rq.counts(root, "mine")) or false })
-  return #rows > 0 and rows or { { { "\u{f4af} nothing waiting on you", DIM } } }
+  end, { M.queue_line(counts) or false, M.mine_line(rq.counts(root, "mine")) or false })
+  if #rows > 0 then
+    return rows
+  end
+  -- No list yet is not an empty one.
+  if not counts and rq.fetching(root) then
+    return { { { "\u{f4af} fetching the review queue\u{2026}", DIM } } }
+  end
+  return { { { "\u{f4af} nothing waiting on you", DIM } } }
 end
 
 --- The PR of the branch `root` has checked out, once the report and the PR

@@ -109,11 +109,14 @@ describe("greeter.queue_rows", function()
   local saved
 
   before_each(function()
-    saved = rq.counts
+    saved = { counts = rq.counts, fetching = rq.fetching }
+    rq.fetching = function()
+      return false
+    end
   end)
 
   after_each(function()
-    rq.counts = saved
+    rq.counts, rq.fetching = saved.counts, saved.fetching
   end)
 
   it("lists what is waiting on me, then on my own PRs", function()
@@ -129,6 +132,14 @@ describe("greeter.queue_rows", function()
   it("says nothing is waiting when no list has anything, or there is no list", function()
     rq.counts = function() end
     assert.same({ "\u{f4af} nothing waiting on you" }, vim.tbl_map(text, greeter.queue_rows("/x")))
+  end)
+
+  it("says the queue is loading, not empty, while its first fetch is in flight", function()
+    rq.counts = function() end
+    rq.fetching = function()
+      return true
+    end
+    assert.same({ "\u{f4af} fetching the review queue\u{2026}" }, vim.tbl_map(text, greeter.queue_rows("/repo")))
   end)
 end)
 
