@@ -65,4 +65,33 @@ describe("reviewqueue.pick", function()
       end
     )
   end
+
+  for _, case in ipairs({ { "<a-c>", "mark_replied" }, { "<a-x>", "mute" } }) do
+    it(("hands the review queue's %s to the queue's %s, then shows the list again"):format(case[1], case[2]), function()
+      local saved, marked, closed = queue[case[2]], nil, false
+      queue[case[2]] = function(dir, pr)
+        marked = { dir, pr.number }
+      end
+      rq.pick("items")
+      local first = opts
+      for _, win in ipairs({ "input", "list" }) do
+        assert.same({ "n", "i" }, first.win[win].keys[case[1]].mode)
+      end
+      first.actions[first.win.input.keys[case[1]][1]]({
+        close = function()
+          closed = true
+        end,
+      }, { pr = queue.cache.repo.items[1].pr })
+      queue[case[2]] = saved
+      assert.same({ vim.fn.getcwd(), 7 }, marked)
+      assert.is_true(closed)
+      assert.are_not.equal(first, opts, "opened again on the moved list")
+    end)
+  end
+
+  it("leaves my PRs without the review queue's marks", function()
+    rq.pick("mine")
+    assert.is_nil(opts.win.input.keys["<a-c>"])
+    assert.is_nil(opts.win.input.keys["<a-x>"])
+  end)
 end)

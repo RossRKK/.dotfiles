@@ -153,13 +153,21 @@ local BROWSE_KEYS = {
   ["<c-o>"] = { "browse", mode = { "n", "i" }, desc = "Open PR in browser" },
   ["G"] = { "browse", mode = "n", desc = "Open PR in browser" },
 }
+-- The review queue's alone: my own PRs have no turn to hand over.
+local MARK_KEYS = {
+  ["<a-c>"] = { "mark_replied", mode = { "n", "i" }, desc = "Mark PR as replied to (its author's turn)" },
+  ["<a-x>"] = { "mute", mode = { "n", "i" }, desc = "Mute PR until requested by name again" },
+}
+
+local show, remark -- defined below their callers
 
 --- The picker over one of a cached entry's lists.
 ---@param list "items"|"mine"
 ---@param entry nitpick.queue.Entry
 ---@param dir string
-local function show(list, entry, dir)
+function show(list, entry, dir)
   local view, its = VIEWS[list], entry[list]
+  local keys = view.mine and BROWSE_KEYS or vim.tbl_extend("force", {}, BROWSE_KEYS, MARK_KEYS)
   if #its == 0 then
     vim.notify(view.empty, vim.log.levels.INFO, { title = view.title })
     return
@@ -249,12 +257,34 @@ local function show(list, entry, dir)
           vim.ui.open(item.pr.url)
         end
       end,
+      mark_replied = function(picker, item)
+        remark(picker, item, queue.mark_replied, list, entry, dir)
+      end,
+      mute = function(picker, item)
+        remark(picker, item, queue.mute, list, entry, dir)
+      end,
     },
     win = {
-      input = { keys = BROWSE_KEYS },
-      list = { keys = BROWSE_KEYS },
+      input = { keys = keys },
+      list = { keys = keys },
     },
   })
+end
+
+--- Apply a queue mark to the picked PR, then show the list again as it moved.
+---@param picker table
+---@param item table?
+---@param apply fun(dir: string, pr: nitpick.queue.PR)
+---@param list "items"|"mine"
+---@param entry nitpick.queue.Entry
+---@param dir string
+function remark(picker, item, apply, list, entry, dir)
+  if not item then
+    return
+  end
+  apply(dir, item.pr)
+  picker:close()
+  show(list, entry, dir)
 end
 
 --- <leader>rq (the review queue) / <leader>rm (my PRs) for the current repo.

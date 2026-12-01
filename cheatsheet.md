@@ -786,6 +786,11 @@ head, and anything where another code owner's approval already covers every
 file you could approve. A stale approval stays hidden (it still counts) unless
 you're re-requested.
 
+In the review queue picker, `Alt+c` marks a PR as replied to without
+commenting (it moves to `waiting` until the author pushes, replies or
+re-requests you), and `Alt+x` mutes it until you're next requested by name (a
+team's request doesn't count). Both are kept on this machine only.
+
 Broad teams can be excluded per repo — they then only count when you're named:
 
 ```bash
