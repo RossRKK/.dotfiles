@@ -160,10 +160,7 @@ off the left end. It's also what the main window falls back to when the last
 buffer closes, rather than a blank `[No Name]`. `Space+X` is the quick way back
 to it. It's a stack of windows, top to bottom:
 
-1. **Size** — only when the branch has a PR and changes something: the size of
-   the branch's diff to its review base (`+adds -dels`, a bar and a legend by
-   review tier, as in the review queue; binary files count no lines).
-2. **PR** — only when the branch has a PR: the PR itself as nitpick's PR
+1. **PR** — only when the branch has a PR: the PR itself as nitpick's PR
    buffer, taking the room. It opens on the PR's stack (a PR on its own is a
    stack of one): each open PR chained to it through its base branch, top
    first, its number, title, review decision and checks, the current one
@@ -171,7 +168,9 @@ to it. It's a stack of windows, top to bottom:
    row switches to the workspace tab whose worktree has its branch, else runs
    `gh pr checkout` in this worktree; `gx` opens it in the browser. The stack
    fills in a few seconds after the PR, once GitHub has been walked. Under it:
-   state, author, reviewers as GitHub's Reviewers panel lists them (a shield
+   state, then `Size:` when the branch changes something (the branch's diff to
+   its review base, `+adds -dels`, a bar and a legend by review tier, as in the
+   review queue; binary files count no lines), author, reviewers as GitHub's Reviewers panel lists them (a shield
    `` marks a CODEOWNERS request; `●` pending, `` commented, `✓`
    approved, `✗` changes requested; `for org/team` names the team a review was
    for), merge state and checks, each failed or running check its own row
@@ -187,10 +186,10 @@ to it. It's a stack of windows, top to bottom:
    its author), `Space+rc` comments on the PR, both in the compose box. It
    refreshes itself when the branch or HEAD moves, unless it holds unsaved
    edits. `:NitpickPr [n]` opens any PR the same way.
-3. **Review queue** — the [review queue](#review-queue-spacerq) and
+2. **Review queue** — the [review queue](#review-queue-spacerq) and
    [my PRs](#my-prs-spacerm) counts, held to their height. It doesn't depend on
    the branch.
-4. **Todo list** — `~/todo.md`, the real file, so edit it there. It keeps a
+3. **Todo list** — `~/todo.md`, the real file, so edit it there. It keeps a
    third of the room under a PR, and fills everything below the queue without
    one.
 
@@ -756,7 +755,7 @@ Attributes come from `.gitattributes` on the base branch; `=false` on either
 linguist attribute keeps a file out of that tier, and `review-tier=<tier>`
 overrides everything. The preview reads `**+690 -100** · 20 spec · 100 proto ·
 410 code · 260 test · 9.4k generated` (lines touched per tier, zero tiers left
-out). The greeter draws the same line for the checked-out branch, with
+out). The greeter's PR header draws the same line for the checked-out branch, with
 attributes from the checkout itself and a bar coloured by tier: reviewed tiers
 fill it, generated trails dimmed and capped at half its width. triage leaves
 `linguist-generated` files out of the branch's diff, so there generated is the
