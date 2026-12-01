@@ -26,7 +26,7 @@ describe("greeter.open", function()
     saved_file, saved_counts = todo.FILE, rq.counts
     todo.FILE = todo_file
     rq.counts = function(_, list)
-      return list == "mine" and { 1, 0, 0, 0, 0 } or { 2, 0, 0 }
+      return list == "mine" and { 1, 0, 0, 0, 0 } or { 0, 2, 0, 0 }
     end
     win = vim.api.nvim_get_current_win()
   end)
@@ -118,7 +118,7 @@ describe("greeter.queue_rows", function()
 
   it("lists what is waiting on me, then on my own PRs", function()
     rq.counts = function(_, list)
-      return list == "mine" and { 1, 0, 0, 0, 0 } or { 2, 0, 0 }
+      return list == "mine" and { 1, 0, 0, 0, 0 } or { 0, 2, 0, 0 }
     end
     assert.same(
       { "\u{f4af} 2 need you   Space rq", "\u{f407} 1 to fix   Space rm" },
@@ -199,14 +199,18 @@ end)
 describe("greeter.queue_line", function()
   it("is absent when nothing is waiting or there is no list yet", function()
     assert.is_nil(greeter.queue_line(nil))
-    assert.is_nil(greeter.queue_line({ 0, 0, 0 }))
+    assert.is_nil(greeter.queue_line({ 0, 0, 0, 0 }))
   end)
 
-  it("lists only the non-empty tiers", function()
+  it("lists only the non-empty tiers, what came back to me first", function()
     assert.equals(
-      "\u{f4af} 2 need you  \u{00b7}  1 for your team   Space rq",
-      text(greeter.queue_line({ 2, 0, 1 }))
+      "\u{f4af} 1 back to you  \u{00b7}  2 need you   Space rq",
+      text(greeter.queue_line({ 1, 2, 0, 0 }))
     )
+  end)
+
+  it("leaves out PRs waiting on their authors", function()
+    assert.is_nil(greeter.queue_line({ 0, 0, 0, 3 }))
   end)
 end)
 

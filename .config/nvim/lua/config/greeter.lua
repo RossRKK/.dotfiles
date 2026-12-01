@@ -868,14 +868,15 @@ local function counts_line(glyph, counts, parts, key)
 end
 
 --- The "reviews waiting" line, from the review queue's per-tier counts. Nil
---- when nothing's waiting (or no list yet).
----@param counts integer[]? { needs you, back to you, your team }
+--- when nothing's waiting (or no list yet). PRs waiting on their authors
+--- (tier 4) aren't on me, so aren't counted.
+---@param counts integer[]? { back to you, needs you, your team, waiting }
 ---@return greeter.Chunk[]?
 function M.queue_line(counts)
   -- Review glyph (nf-oct-code_review).
   return counts_line("\u{f4af}", counts, {
-    { "need you", "DiagnosticError" },
     { "back to you", "DiagnosticWarn" },
+    { "need you", "DiagnosticError" },
     { "for your team", DIM },
   }, "Space rq")
 end

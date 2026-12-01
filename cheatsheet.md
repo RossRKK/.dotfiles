@@ -770,7 +770,7 @@ The queue refreshes in the background every 5 minutes for every repo with an
 open tab (and when you leave review mode), so the picker opens instantly from
 that cache — its title says how old it is, and a list over a minute old is
 refreshed behind it. The greeter's queue window shows the counts
-(`12 need you · 1 back to you · 3 for your team`), and under them the
+(`1 back to you · 12 need you · 3 for your team`; PRs waiting on their authors aren't counted), and under them the
 [my PRs](#my-prs-spacerm) counts. When the branch's PR is one of yours, the
 greeter's stack window lists its stack (PRs targeting each other's branches;
 one row for a PR on its own) top first, down to the
@@ -781,9 +781,10 @@ background fetch, so it is as fresh as `Space+rm`.
 
 | Tier          | Means                                                              |
 | ------------- | ------------------------------------------------------------------ |
-| `needs you`   | Requested by name (or you only commented), and you own files no other owner has approved — or you were asked by name and own nothing |
-| `back to you` | You requested changes and it has new commits, or you were re-requested after approving |
+| `back to you` | You requested changes and it has new commits, or you were re-requested after approving — or you only commented and since then the author pushed, replied or re-requested you |
+| `needs you`   | Requested by name, and you own files no other owner has approved — or you were asked by name and own nothing |
 | `your team`   | A team of yours owns unapproved files, but nobody named you        |
+| `waiting`     | You only commented, and nothing has happened since: the author's turn |
 
 Hidden: drafts, your own PRs, anything you approved or rejected at its current
 head, and anything where another code owner's approval already covers every
