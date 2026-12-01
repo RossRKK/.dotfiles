@@ -2,7 +2,7 @@
 -- PR opens, and the picker's keys. The queue's own decisions are nitpick's
 -- (its tests/queue_spec.lua).
 
-require("tests.helpers.plugins").add("nitpick.nvim")
+require("tests.helpers.plugins").add("nitpick.nvim", "triage.nvim")
 
 local assert = require("luassert")
 local queue = require("nitpick.queue")

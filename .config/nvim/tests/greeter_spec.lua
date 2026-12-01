@@ -4,7 +4,7 @@
 local assert = require("luassert")
 local greeter = require("config.greeter")
 local todo = require("config.todo")
-require("tests.helpers.plugins").add("nitpick.nvim")
+require("tests.helpers.plugins").add("nitpick.nvim", "triage.nvim")
 local rq = require("nitpick.queue")
 
 --- The text of a row of chunks.
@@ -163,36 +163,35 @@ describe("greeter.draw", function()
   end)
 end)
 
-describe("greeter.size_line", function()
-  local function file(rel, lines)
-    return { path = "/repo/" .. rel, rel = rel, status = "changed", lines = lines }
-  end
+describe("greeter.pr_header", function()
+  local reports = require("util.branch_reports")
+  local root = "/repo/wt"
+  local size = require("triage.size").summarize({ { path = "src/a.rs", additions = 12, deletions = 3 } })
 
-  it("sizes the report's files by tier, a binary file weighing nothing", function()
-    local report = {
-      files = {
-        file("src/a.rs", { additions = 12, deletions = 3 }),
-        file("logo.png", nil),
-        file("Cargo.lock", { additions = 900, deletions = 0 }),
-      },
-    }
-    local bar = ("\u{2588}"):rep(16) .. ("\u{2591}"):rep(8)
-    assert.equals(
-      "+12 -3  " .. bar .. "  15 code \u{00b7} 900 generated",
-      text(greeter.size_line(report, {}))
-    )
+  before_each(function()
+    reports[root] = { branch = "b" }
+    greeter.prs[root] = { branch = "b", at = 0, pr = { url = "https://github.com/o/r/pull/2" } }
+    greeter.sizes[root] = size
   end)
 
-  it("moves a file between tiers by its attributes", function()
-    local report = { files = { file("gen/api.rs", { additions = 4, deletions = 0 }) } }
-    assert.equals(
-      "+0 -0  " .. ("\u{2591}"):rep(8) .. "  4 generated",
-      text(greeter.size_line(report, { ["gen/api.rs"] = { generated = true } }))
-    )
+  after_each(function()
+    reports[root], greeter.prs[root], greeter.sizes[root] = nil, nil, nil
   end)
 
-  it("is absent when nothing changed", function()
-    assert.is_nil(greeter.size_line({ files = {} }, {}))
+  it("gives a checked-out PR its branch's diff size", function()
+    local rows = greeter.pr_header({ ref = { owner = "o", name = "r", number = 2 } })
+    assert.equals(1, #rows)
+    assert.equals("Size", rows[1].label)
+    assert.matches("^%+12 %-3  ", text(rows[1].chunks))
+  end)
+
+  it("adds nothing to a PR not checked out here", function()
+    assert.same({}, greeter.pr_header({ ref = { owner = "o", name = "r", number = 3 } }))
+  end)
+
+  it("adds nothing for a branch that changes nothing", function()
+    greeter.sizes[root] = nil
+    assert.same({}, greeter.pr_header({ ref = { owner = "o", name = "r", number = 2 } }))
   end)
 end)
 
@@ -305,7 +304,7 @@ describe("greeter.fetch", function()
       fetch_pr = greeter.fetch_pr,
       watch = greeter.watch,
       cache_report = greeter.cache_report,
-      read_attrs = greeter.read_attrs,
+      size = package.loaded["triage.size"],
     }
     calls = {}
     package.loaded.triage = {
@@ -313,23 +312,24 @@ describe("greeter.fetch", function()
         cb({ branch = "feat", git_dir = "/x/.git" })
       end,
     }
+    package.loaded["triage.size"] = {
+      measure = function(_, cb)
+        calls[#calls + 1] = "measure"
+        cb(nil)
+      end,
+    }
     for _, name in ipairs({ "fetch_pr", "watch", "cache_report" }) do
       greeter[name] = function()
         calls[#calls + 1] = name
       end
-    end
-    greeter.read_attrs = function(_, _, cb)
-      calls[#calls + 1] = "read_attrs"
-      cb({})
     end
     dir = vim.fs.normalize(vim.fn.tempname())
     vim.fn.mkdir(dir, "p")
   end)
 
   after_each(function()
-    package.loaded.triage = saved.triage
-    greeter.fetch_pr, greeter.watch, greeter.cache_report, greeter.read_attrs =
-      saved.fetch_pr, saved.watch, saved.cache_report, saved.read_attrs
+    package.loaded.triage, package.loaded["triage.size"] = saved.triage, saved.size
+    greeter.fetch_pr, greeter.watch, greeter.cache_report = saved.fetch_pr, saved.watch, saved.cache_report
     vim.cmd("silent! tabonly!")
     vim.fn.delete(dir, "rf")
   end)
@@ -346,7 +346,7 @@ describe("greeter.fetch", function()
     {
       "acts on a report for a live tab's checkout",
       open_tab,
-      { "watch", "fetch_pr", "read_attrs", "cache_report" },
+      { "watch", "fetch_pr", "measure", "cache_report" },
     },
     { "drops a report whose tab has closed", function() end, {} },
     {
@@ -372,7 +372,7 @@ describe("greeter's PR windows", function()
   local reports = require("util.branch_reports")
   local todo_file = vim.fs.normalize(vim.fn.tempname() .. "-todo.md")
   local repo = vim.fs.normalize(vim.fn.tempname())
-  local saved, refreshes, root, win
+  local saved, refreshes, redraws, root, win
 
   local function git(...)
     local res = vim.system({ "git", "-C", repo, ... }):wait()
@@ -412,7 +412,7 @@ describe("greeter's PR windows", function()
     rq.key = function()
       return "/repo"
     end
-    refreshes = {}
+    refreshes, redraws = {}, {}
     local stand_in = {}
     function stand_in.uri(ref)
       return ("nitpick://pr/%s/%s/%d"):format(ref.owner, ref.name, ref.number)
@@ -431,9 +431,12 @@ describe("greeter's PR windows", function()
     function stand_in.refresh(buf)
       refreshes[buf] = refreshes[buf] + 1
     end
+    function stand_in.redraw(buf)
+      redraws[buf] = (redraws[buf] or 0) + 1
+    end
     package.loaded["nitpick.pr_buffer"] = stand_in
     reports[root] = report("abc")
-    greeter.attrs[root] = {}
+    greeter.sizes[root] = nil
     greeter.prs[root] = { branch = "b", at = 0, pr = pr(2) }
     win = vim.api.nvim_get_current_win()
   end)
@@ -446,7 +449,7 @@ describe("greeter's PR windows", function()
         vim.api.nvim_buf_delete(buf, { force = true })
       end
     end
-    reports[root], greeter.attrs[root], greeter.prs[root] = nil, nil, nil
+    reports[root], greeter.sizes[root], greeter.prs[root] = nil, nil, nil
     vim.api.nvim_del_augroup_by_name("main_companions")
     vim.cmd("silent! tabonly!")
     vim.cmd("silent! only!")
@@ -466,59 +469,21 @@ describe("greeter's PR windows", function()
       wins
   end
 
-  it("stacks the size, the PR, the queue and the todo list, top to bottom", function()
+  it("stacks the PR, the queue and the todo list, top to bottom", function()
     greeter.open(win)
     local names, wins = column()
-    assert.same({ "greeter_size", "nitpick://pr/o/r/2", "greeter", "todo" }, names)
-    assert.equals(0, refreshes[vim.api.nvim_win_get_buf(wins[2])], "made, so loading already")
-    local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(wins[1]), 0, -1, false)
-    assert.equals(2, #lines)
-    assert.equals("", vim.trim(lines[1]))
-    assert.matches("^ *%+3 %-1", lines[2])
-  end)
-
-  -- edgy sets winminheight=0 on every resize of its edge bar, which let a winbar take a one-row window's only row.
-  it("shows the size under a blank row, laid out again with winminheight=0", function()
-    local wmh = vim.o.winminheight
-    vim.o.winminheight = 0
-    greeter.open(win)
-    greeter.redraw()
-    local _, wins = column()
-    local size = wins[1]
-    vim.cmd.redraw()
-    local top = vim.fn.win_screenpos(size)[1]
-    local function screen_row(row)
-      return table.concat(vim.tbl_map(function(c)
-        return vim.fn.screenstring(row, c)
-      end, vim.fn.range(1, vim.api.nvim_win_get_width(size))))
-    end
-    vim.o.winminheight = wmh
-    assert.equals("", vim.trim(screen_row(top)))
-    assert.matches("%+3 %-1", screen_row(top + 1))
-  end)
-
-  it("has the PR alone above the queue for a branch that changes nothing", function()
-    reports[root] = report("abc", {})
-    greeter.open(win)
-    local names = column()
     assert.same({ "nitpick://pr/o/r/2", "greeter", "todo" }, names)
+    assert.equals(0, refreshes[vim.api.nvim_win_get_buf(wins[1])], "made, so loading already")
   end)
 
-  it(
-    "holds the size and the queue to their rows and the todo list to a share, the PR taking the rest",
-    function()
-      greeter.open(win)
-      local _, wins = column()
-      assert.equals(2, vim.api.nvim_win_get_height(wins[1]), "its blank row and its size")
-      assert.equals(1, vim.api.nvim_win_get_height(wins[3]))
-      assert.is_true(vim.wo[wins[3]].winfixheight)
-      assert.same(
-        { true, false, true },
-        { vim.wo[wins[1]].winfixheight, vim.wo[wins[2]].winfixheight, vim.wo[wins[4]].winfixheight }
-      )
-      assert.is_true(vim.api.nvim_win_get_height(wins[2]) > vim.api.nvim_win_get_height(wins[4]))
-    end
-  )
+  it("holds the queue to its rows and the todo list to a share, the PR taking the rest", function()
+    greeter.open(win)
+    local _, wins = column()
+    assert.equals(1, vim.api.nvim_win_get_height(wins[2]))
+    assert.is_true(vim.wo[wins[2]].winfixheight)
+    assert.same({ false, true }, { vim.wo[wins[1]].winfixheight, vim.wo[wins[3]].winfixheight })
+    assert.is_true(vim.api.nvim_win_get_height(wins[1]) > vim.api.nvim_win_get_height(wins[3]))
+  end)
 
   it("has only the todo list under the queue for a branch without a PR", function()
     greeter.prs[root].pr = false
@@ -528,7 +493,7 @@ describe("greeter's PR windows", function()
     assert.is_false(vim.wo[wins[2]].winfixheight)
   end)
 
-  it("puts the size and the PR away when the branch's PR goes", function()
+  it("puts the PR away when the branch's PR goes", function()
     greeter.open(win)
     greeter.prs[root].pr = false
     greeter.redraw()
@@ -543,14 +508,14 @@ describe("greeter's PR windows", function()
     greeter.prs[root].pr = pr(3)
     greeter.redraw()
     local names, after = column()
-    assert.equals("nitpick://pr/o/r/3", names[2])
-    assert.equals(before[3], after[3])
+    assert.equals("nitpick://pr/o/r/3", names[1])
+    assert.equals(before[1], after[1])
   end)
 
   it("refreshes a PR rendered before when it comes back into the window", function()
     greeter.open(win)
     local _, wins = column()
-    local buf = vim.api.nvim_win_get_buf(wins[2])
+    local buf = vim.api.nvim_win_get_buf(wins[1])
     greeter.prs[root].pr = pr(3)
     greeter.redraw()
     greeter.prs[root].pr = pr(2)
@@ -558,13 +523,16 @@ describe("greeter's PR windows", function()
     assert.equals(1, refreshes[buf])
   end)
 
-  it("refreshes the PR when the branch's HEAD moves, and only then", function()
+  it("refetches the PR when the branch's HEAD moves, and only redraws it for a new size", function()
     greeter.open(win)
     local _, wins = column()
-    local buf = vim.api.nvim_win_get_buf(wins[2])
-    greeter.cache_report(root, report("abc"), {})
-    assert.equals(0, refreshes[buf])
-    greeter.cache_report(root, report("def"), {})
-    assert.equals(1, refreshes[buf])
+    local buf = vim.api.nvim_win_get_buf(wins[1])
+    local size = require("triage.size").summarize({ { path = "x.rs", additions = 3, deletions = 1 } })
+    greeter.cache_report(root, report("abc"), nil)
+    assert.same({ 0, 0 }, { refreshes[buf], redraws[buf] or 0 })
+    greeter.cache_report(root, report("abc"), size)
+    assert.same({ 0, 1 }, { refreshes[buf], redraws[buf] })
+    greeter.cache_report(root, report("def"), size)
+    assert.same({ 1, 1 }, { refreshes[buf], redraws[buf] })
   end)
 end)

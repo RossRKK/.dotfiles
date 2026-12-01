@@ -42,6 +42,10 @@ return {
         on_stack_select = function(_, row)
           require("config.greeter").go_to_pr(vim.fs.normalize(require("config.workspace").cwd()), row)
         end,
+        -- A checked-out PR's header shows the branch's diff size by review tier (triage.size).
+        pr_header = function(pr)
+          return require("config.greeter").pr_header(pr)
+        end,
       })
       -- The review queue refreshes in the background, so <leader>rq opens at once
       -- and the greeter can show what's waiting.

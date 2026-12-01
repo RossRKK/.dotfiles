@@ -4,9 +4,10 @@
 -- workspace.open() used to leave a plain empty buffer there, which told you
 -- nothing and did nothing. Instead the window shows the review queue's counts,
 -- held to their height, with the todo list (config/todo.lua) under it. Above
--- it, for a branch with a PR, sit the diff size, then the PR itself,
--- nitpick's PR buffer, editable in place with its stack and reviewers, which
--- takes the room; without a PR the todo list takes it. It comes back whenever
+-- it, for a branch with a PR, sits the PR itself, nitpick's PR buffer,
+-- editable in place with its stack and reviewers, with the branch's diff size
+-- (triage.size) in its header, which takes the room; without a PR the todo
+-- list takes it. It comes back whenever
 -- the buffer list empties out again (<leader>X, or closing the last buffer), so
 -- "no buffers open" is a status screen rather than a dead end. The windows
 -- around it are companions (config/windows.lua): a file opened over the
@@ -90,8 +91,8 @@ local PANE_WO = {
   spell = false,
 }
 
-local new_buffer, lay_out, size_column, refresh_pr, part_window, place, pr_buffer, pr_ref, named
-local size_buffer, part_buffer
+local new_buffer, lay_out, size_column, refresh_pr, redraw_pr, branch_pr_buffer, part_window, place, pr_buffer, pr_ref
+local named
 
 --- Show this workspace's greeter in `win` (default: the current window).
 ---
@@ -142,45 +143,33 @@ function M.redraw()
 end
 
 --- Fill `win`'s greeter and the windows around it. For a branch with a PR,
---- top to bottom: the size held to its row, the PR taking
---- the room, the queue held to its lines, the todo list keeping a share.
---- Without a PR, the queue and the todo list taking the room.
+--- top to bottom: the PR taking the room, the queue held to its lines, the
+--- todo list keeping a share. Without a PR, the queue and the todo list taking
+--- the room.
 ---@param win integer
 ---@param todo_file string
 function lay_out(win, todo_file)
   local buf = vim.api.nvim_win_get_buf(win)
   local root = vim.b[buf].greeter_root
   local tab = vim.api.nvim_win_get_tabpage(win)
-  local width = vim.api.nvim_win_get_width(win)
-  M.draw(buf, M.queue_rows(root), width)
+  M.draw(buf, M.queue_rows(root), vim.api.nvim_win_get_width(win))
   local pr = M.branch_pr(root)
   local pr_buf, fresh = nil, false
   if pr then
     pr_buf, fresh = pr_buffer(pr)
   end
-  local size_buf = pr and size_buffer(root, width)
   local todo_win = require("config.todo").window(tab, todo_file)
 
   local pr_win, shown = place(tab, "pr", pr_buf, win, { split = "above", win = win })
   if shown and not fresh then
     require("nitpick.pr_buffer").refresh(pr_buf)
   end
-  -- Only ever with a PR, so it goes above the PR's window.
-  local size_win = place(tab, "size", size_buf, win, pr_win and { split = "above", win = pr_win })
 
-  local fixed = vim.tbl_filter(function(w)
-    return w ~= false
-  end, { size_win or false })
-  for _, w in ipairs({ win, unpack(fixed) }) do
-    for option, value in pairs(PANE_WO) do
-      vim.wo[w][0][option] = value
-    end
+  for option, value in pairs(PANE_WO) do
+    vim.wo[win][0][option] = value
   end
   if pr_win then
-    size_column(fixed, pr_win, win, todo_win, shown == "opened")
-  end
-  for _, w in ipairs(fixed) do
-    vim.wo[w].winfixheight = true
+    size_column(pr_win, win, todo_win, shown == "opened")
   end
   if todo_win then
     vim.wo[todo_win].winfixheight = pr_win ~= nil
@@ -188,27 +177,21 @@ function lay_out(win, todo_file)
   require("config.windows").hold_height(win, vim.api.nvim_buf_line_count(buf))
 end
 
---- Size a PR's column, top to bottom: the windows above the PR and the queue
---- to their rows, the todo list to its height (a third of the room when the PR
---- has just opened), and the PR to the rest. Set explicitly, top down, the last
---- window taking what is left: with some windows fixed, nvim hands a resize's
---- spare rows to whichever neighbour it picks, not to the PR.
----@param above integer[] the windows above the PR, top to bottom
+--- Size a PR's column, top to bottom: the PR to what is left, the queue to its
+--- rows, the todo list to its height (a third of the room when the PR has just
+--- opened). Set explicitly, top down, the last window taking what is left: with
+--- some windows fixed, nvim hands a resize's spare rows to whichever neighbour
+--- it picks, not to the PR.
 ---@param pr_win integer
 ---@param queue_win integer
 ---@param todo_win integer?
 ---@param share boolean
-function size_column(above, pr_win, queue_win, todo_win, share)
-  local function rows(w)
-    return vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(w))
-  end
-  local entries = {}
-  for _, w in ipairs(above) do
-    entries[#entries + 1] = { w, rows(w) }
-  end
+function size_column(pr_win, queue_win, todo_win, share)
   local pr_entry = { pr_win }
-  entries[#entries + 1] = pr_entry
-  entries[#entries + 1] = { queue_win, rows(queue_win) }
+  local entries = {
+    pr_entry,
+    { queue_win, vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(queue_win)) },
+  }
   local total, fixed = 0, 0
   for _, entry in ipairs(entries) do
     total = total + vim.api.nvim_win_get_height(entry[1])
@@ -286,19 +269,34 @@ function M.go_to_pr(root, pr)
   )
 end
 
---- Refresh the PR shown for `root`'s branch.
+--- Refetch the PR shown for `root`'s branch.
 ---@param root string normalized workspace root
 function refresh_pr(root)
-  local pr = M.branch_pr(root)
-  local pr_buffers = require("nitpick.pr_buffer")
-  local buf = pr and named(pr_buffers.uri(pr_ref(pr)))
+  local buf = branch_pr_buffer(root)
   if buf then
-    pr_buffers.refresh(buf)
+    require("nitpick.pr_buffer").refresh(buf)
   end
 end
 
+--- Redraw the PR shown for `root`'s branch from its last fetch, for a new size in its header.
+---@param root string normalized workspace root
+function redraw_pr(root)
+  local buf = branch_pr_buffer(root)
+  if buf then
+    require("nitpick.pr_buffer").redraw(buf)
+  end
+end
+
+--- nitpick's buffer for `root`'s branch PR, if it has made one.
+---@param root string normalized workspace root
+---@return integer?
+function branch_pr_buffer(root)
+  local pr = M.branch_pr(root)
+  return pr and named(require("nitpick.pr_buffer").uri(pr_ref(pr)))
+end
+
 -- The windows above the queue, by the part of the greeter they show.
----@alias greeter.Part "size"|"pr"
+---@alias greeter.Part "pr"
 
 --- `tab`'s window showing `part`, if it has one.
 ---@param tab integer
@@ -365,41 +363,6 @@ function named(name)
       return buf
     end
   end
-end
-
--- Each part's buffer per workspace root.
-local part_buffers = { size = {} } ---@type table<greeter.Part, table<string, integer>>
-
---- `root`'s size buffer centred in `width` columns under a blank row, or nil when nothing changed.
----@param root string
----@param width integer
----@return integer?
-function size_buffer(root, width)
-  local report = reports[root]
-  local line = report and M.size_line(report, M.attrs[root] or {})
-  if not line then
-    return nil
-  end
-  local buf = part_buffer("size", root)
-  -- The blank row is the buffer's, not a winbar's: edgy sets winminheight=0, and a winbar then takes the only row.
-  M.draw(buf, { {}, line }, width)
-  return buf
-end
-
---- `root`'s buffer for `part`, made on first use.
----@param part greeter.Part
----@param root string
----@return integer
-function part_buffer(part, root)
-  local buf = part_buffers[part][root]
-  if buf and vim.api.nvim_buf_is_valid(buf) then
-    return buf
-  end
-  buf = vim.api.nvim_create_buf(false, true)
-  vim.bo[buf].filetype = "greeter_" .. part
-  vim.bo[buf].modifiable = false
-  part_buffers[part][root] = buf
-  return buf
 end
 
 ---@alias greeter.Chunk { [1]: string, [2]: string? } text and its highlight group
@@ -493,35 +456,43 @@ function M.fetch(root)
         M.fetch_pr(root, report.branch)
       end
     end
-    M.read_attrs(root, report and report.files or {}, function(attrs)
+    local function done(size)
       fetching[root] = nil
       if not gone() then
-        M.cache_report(root, report or false, attrs)
+        M.cache_report(root, report or false, size)
       end
-    end)
+    end
+    if report then
+      require("triage.size").measure(report, done)
+    else
+      done(nil)
+    end
   end)
 end
 
--- The review-tier attributes of each root's changed files (util/diffsize),
--- read alongside its report so the size line lands with the files it describes.
----@type table<string, table<string, diffsize.Attrs>>
-M.attrs = {}
+-- Each root's branch diff size (triage.size), measured alongside its report so
+-- the size lands with the files it describes. Absent when nothing changed.
+---@type table<string, triage.size.Size>
+M.sizes = {}
 
 --- Store `report` as `root`'s overview and repaint everything drawing off it.
 ---@param root string workspace cwd
 ---@param report table|false
----@param attrs table<string, diffsize.Attrs>
-function M.cache_report(root, report, attrs)
+---@param size triage.size.Size?
+function M.cache_report(root, report, size)
+  local old, old_size = reports[root], M.sizes[root]
   -- Only repaint on an actual change: the labels redraw every tab.
-  if vim.deep_equal(reports[root], report) and vim.deep_equal(M.attrs[root], attrs) then
+  if vim.deep_equal(old, report) and vim.deep_equal(old_size, size) then
     return
   end
-  local old = reports[root]
   reports[root] = report
-  M.attrs[root] = attrs
-  -- A checkout or a commit moves what the PR shows too: its commits, checks and size.
+  M.sizes[root] = size
+  -- A checkout or a commit moves what the PR shows: its commits and checks
+  -- need a fetch, but its size, from this checkout, only a redraw.
   if old and report and (old.branch ~= report.branch or old.head ~= report.head) then
     refresh_pr(root)
+  elseif not vim.deep_equal(old_size, size) then
+    redraw_pr(root)
   end
   M.redraw()
   -- The tab labels carry the same "<repo> - <branch>" name
@@ -532,32 +503,6 @@ function M.cache_report(root, report, attrs)
   -- its repaints hang off fishmonger and tabpage events, none of which fire
   -- for a checkout. Announce the fresh report so it can repaint too.
   vim.api.nvim_exec_autocmds("User", { pattern = "GreeterReportChanged" })
-end
-
---- The review-tier attributes of `files` (TriageReport entries), from the
---- checkout's own .gitattributes: the branch is checked out, so its attributes
---- are the ones that apply, a change it makes to them included. None (path
---- rules only) where git can't answer, such as a jj-only workspace.
----@param root string
----@param files { rel: string }[]
----@param cb fun(attrs: table<string, diffsize.Attrs>)
-function M.read_attrs(root, files, cb)
-  if #files == 0 then
-    return cb({})
-  end
-  local diffsize = require("util.diffsize")
-  local paths = vim.tbl_map(function(f)
-    return f.rel
-  end, files)
-  vim.system(
-    diffsize.attr_cmd(),
-    { cwd = root, text = true, stdin = diffsize.attr_input(paths) },
-    function(res)
-      vim.schedule(function()
-        cb(res.code == 0 and diffsize.parse_attrs(res.stdout or "") or {})
-      end)
-    end
-  )
 end
 
 -- The PR for the workspace's branch, per workspace root: { branch, at, pr }
@@ -816,25 +761,22 @@ function M.live_roots()
   return live
 end
 
---- The diff size by review tier (util/diffsize) of the files the report lists,
---- the merge-result diff against the review base. Nil when nothing changed.
+--- nitpick's pr_header (plugins/review.lua): a PR checked out in a workspace
+--- gets that branch's diff size by review tier in its header. None for a PR
+--- not checked out here, or a branch that changes nothing.
 ---
 --- Ours rather than GitHub's count: with the branch checked out, this diff is
 --- the PR's plus any work not pushed yet, which GitHub's would lag behind.
----@param report table TriageReport
----@param attrs table<string, diffsize.Attrs>
----@return greeter.Chunk[]?
-function M.size_line(report, attrs)
-  if #report.files == 0 then
-    return nil
+---@param pr nitpick.Pr
+---@return nitpick.HeaderRow[]
+function M.pr_header(pr)
+  for root, size in pairs(M.sizes) do
+    local branch_pr = M.branch_pr(root)
+    if branch_pr and vim.deep_equal(pr_ref(branch_pr), pr.ref) then
+      return { { label = "Size", chunks = require("triage.size").chunks(size, DIM) } }
+    end
   end
-  local diffsize = require("util.diffsize")
-  local changes = vim.tbl_map(function(f)
-    -- A binary file has no lines to weigh.
-    local lines = f.lines or { additions = 0, deletions = 0 }
-    return { path = f.rel, additions = lines.additions, deletions = lines.deletions }
-  end, report.files)
-  return diffsize.chunks(diffsize.summarize(changes, attrs), DIM)
+  return {}
 end
 
 --- A greeter line of non-empty counts: "<glyph> 2 need you  ·  1 for your
@@ -987,19 +929,17 @@ function M.setup()
   -- list. The bufferline filters it off every other project's bar, so it is
   -- invisible rather than wrong -- but a long session would accumulate one per
   -- project ever opened, and <leader>h would reuse a buffer belonging to a tab
-  -- that no longer exists. Reap the ones whose root no tab is rooted at, their
-  -- size buffers and the git-directory watchers with them (see unwatch_closed).
+  -- that no longer exists. Reap the ones whose root no tab is rooted at, and
+  -- the git-directory watchers with them (see unwatch_closed).
   vim.api.nvim_create_autocmd("TabClosed", {
     group = group,
     callback = function()
       local live = M.live_roots()
-      for _, buffers in ipairs({ M.buffers, part_buffers.size }) do
-        for root, buf in pairs(buffers) do
-          if not live[root] then
-            buffers[root] = nil
-            if vim.api.nvim_buf_is_valid(buf) then
-              pcall(vim.api.nvim_buf_delete, buf, { force = true })
-            end
+      for root, buf in pairs(M.buffers) do
+        if not live[root] then
+          M.buffers[root] = nil
+          if vim.api.nvim_buf_is_valid(buf) then
+            pcall(vim.api.nvim_buf_delete, buf, { force = true })
           end
         end
       end

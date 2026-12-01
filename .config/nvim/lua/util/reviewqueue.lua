@@ -1,11 +1,11 @@
 -- Review queue (<leader>rq) and my PRs (<leader>rm): pickers over nitpick's
 -- queue (nitpick.queue) that jump straight into a review-mode worktree tab,
--- each row with the PR's diff size by review tier (util/diffsize).
+-- each row with the PR's diff size by review tier (triage.size).
 
 local M = {}
 
 local async = require("nitpick.async")
-local diffsize = require("util.diffsize")
+local review_size = require("triage.size")
 local queue = require("nitpick.queue")
 
 local sizes -- defined below its caller
@@ -115,13 +115,13 @@ end
 -- Picker
 
 --- The preview's size line, markdown: "**+12 -3** · 10 code · 5 test · …".
----@param size diffsize.Size?
+---@param size triage.size.Size?
 ---@return string
 local function size_line(size)
   if not size then
     return ""
   end
-  return diffsize.markdown(size)
+  return review_size.markdown(size)
 end
 
 ---@param ms integer
@@ -168,7 +168,7 @@ local function show(list, entry, dir)
   local adds_w, dels_w = 0, 0
   for _, it in ipairs(its) do
     if it.pr.size then
-      local adds, dels = diffsize.counts(it.pr.size)
+      local adds, dels = review_size.counts(it.pr.size)
       adds_w, dels_w = math.max(adds_w, #adds), math.max(dels_w, #dels)
     end
   end
@@ -222,7 +222,7 @@ local function show(list, entry, dir)
       -- Additions right-aligned, deletions left: "  +12 -3   ".
       local adds, dels = "", ""
       if item.pr.size then
-        adds, dels = diffsize.counts(item.pr.size)
+        adds, dels = review_size.counts(item.pr.size)
       end
       local chunks = {
         { ("%-11s "):format(tier.label), tier.hl },
@@ -300,18 +300,18 @@ end
 --- The review-tier attributes of `paths`, as the base branch's .gitattributes say
 --- (the local remote-tracking ref: attributes rarely move, so a stale fetch is
 --- fine). Falls back to the checkout's own attributes when that ref isn't
---- here, and to none (path rules only, see util/diffsize) outside a git repo.
+--- here, and to none (path rules only, see triage.size) outside a git repo.
 ---@param dir string
 ---@param base string
 ---@param paths string[]
----@return table<string, diffsize.Attrs>
+---@return table<string, triage.size.Attrs>
 local function attributes(dir, base, paths)
-  local stdin = diffsize.attr_input(paths)
-  local res = async.sh(diffsize.attr_cmd("refs/remotes/origin/" .. base), dir, stdin)
+  local stdin = review_size.attr_input(paths)
+  local res = async.sh(review_size.attr_cmd("refs/remotes/origin/" .. base), dir, stdin)
   if res.code ~= 0 then
-    res = async.sh(diffsize.attr_cmd(), dir, stdin)
+    res = async.sh(review_size.attr_cmd(), dir, stdin)
   end
-  return res.code == 0 and diffsize.parse_attrs(res.stdout or "") or {}
+  return res.code == 0 and review_size.parse_attrs(res.stdout or "") or {}
 end
 
 --- Set pr.size on each PR, one check-attr per base branch. Runs inside the
@@ -331,7 +331,7 @@ function sizes(dir, prs)
     end
     local attrs = attributes(dir, base, paths)
     for _, pr in ipairs(list) do
-      pr.size = diffsize.summarize(pr.changes, attrs)
+      pr.size = review_size.summarize(pr.changes, attrs)
     end
   end
 end
