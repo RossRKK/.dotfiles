@@ -190,8 +190,8 @@ to it. It's a stack of windows, top to bottom:
    [my PRs](#my-prs-spacerm) counts, held to their height. It doesn't depend on
    the branch.
 
-   Without a PR, once the queue has been fetched from GitHub, this is the
-   whole queue instead, taking the room, rendered as markdown: a `#` heading
+   Without a PR, in a repo with a GitHub remote, this is the whole queue
+   instead, taking the room from the start (it says so while it fetches), rendered as markdown: a `#` heading
    per list with its counts by tier, a `##` per tier, then each PR as a `###`
    (number and title), its author and why it's there, and its `+adds -dels`
    (generated files left out; the PR's header has the breakdown by tier). Your team's PRs are only

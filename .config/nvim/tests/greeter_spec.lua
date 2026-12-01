@@ -16,14 +16,16 @@ local function text(chunks)
   end, chunks))
 end
 
+-- Outside a repo: no queue to show over the counts.
 describe("greeter.open", function()
   local todo_file = vim.fs.normalize(vim.fn.tempname() .. "-todo.md")
-  local saved_file, saved_counts, win
+  local saved_file, saved_counts, saved_key, win
 
   before_each(function()
     vim.cmd("silent! only!")
     require("config.windows").setup()
-    saved_file, saved_counts = todo.FILE, rq.counts
+    saved_file, saved_counts, saved_key = todo.FILE, rq.counts, rq.key
+    rq.key = function() end
     todo.FILE = todo_file
     rq.counts = function(_, list)
       return list == "mine" and { 1, 0, 0, 0, 0 } or { 0, 2, 0, 0 }
@@ -32,7 +34,7 @@ describe("greeter.open", function()
   end)
 
   after_each(function()
-    todo.FILE, rq.counts = saved_file, saved_counts
+    todo.FILE, rq.counts, rq.key = saved_file, saved_counts, saved_key
     vim.api.nvim_del_augroup_by_name("main_companions")
     vim.cmd("silent! only!")
   end)
@@ -526,9 +528,19 @@ describe("greeter's PR windows", function()
     assert.is_true(vim.api.nvim_win_get_height(wins[1]) > vim.api.nvim_win_get_height(wins[2]))
   end)
 
-  it("has only the todo list under the counts until the queue has been fetched", function()
+  it("is the queue at full height before its first fetch lands, not the counts until then", function()
     greeter.prs[root].pr = false
     rq.cache["/repo"] = nil
+    greeter.open(win)
+    local names, wins = column()
+    assert.same({ "greeter", "todo" }, names)
+    assert.same({ "# Review queue" }, vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(wins[1]), 0, -1, false))
+    assert.is_true(vim.api.nvim_win_get_height(wins[1]) > vim.api.nvim_win_get_height(wins[2]))
+  end)
+
+  it("has only the todo list under the counts once a fetch finds no queue (no GitHub remote)", function()
+    greeter.prs[root].pr = false
+    rq.cache["/repo"] = { at = 0, err = "not a GitHub repo" }
     greeter.open(win)
     local names, wins = column()
     assert.same({ "greeter", "todo" }, names)
