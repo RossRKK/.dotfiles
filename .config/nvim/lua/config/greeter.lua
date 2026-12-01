@@ -142,19 +142,12 @@ function M.redraw()
   end
 end
 
---- Whether `root`'s repo has a review queue to show: none outside a repo or once
---- a fetch finds none (no GitHub remote). Before the first fetch lands there's
---- no telling, and the queue view loads at the height it will have.
+--- Whether `root` is in a repo, and so has a review queue to show: its view keeps
+--- its height whether loading, fetched or failed (no GitHub remote), saying which.
 ---@param root string
 ---@return boolean
 function M.has_queue(root)
-  local queue = require("nitpick.queue")
-  local key = queue.key(root)
-  if not key then
-    return false
-  end
-  local entry = queue.cache[key]
-  return entry == nil or entry.items ~= nil
+  return require("nitpick.queue").key(root) ~= nil
 end
 
 --- Fill `win`'s greeter and the windows around it, top to bottom, the todo

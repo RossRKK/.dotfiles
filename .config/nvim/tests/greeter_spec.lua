@@ -538,13 +538,14 @@ describe("greeter's PR windows", function()
     assert.is_true(vim.api.nvim_win_get_height(wins[1]) > vim.api.nvim_win_get_height(wins[2]))
   end)
 
-  it("has only the todo list under the counts once a fetch finds no queue (no GitHub remote)", function()
+  it("stays the queue at full height when a fetch finds none (no GitHub remote), saying why", function()
     greeter.prs[root].pr = false
     rq.cache["/repo"] = { at = 0, err = "not a GitHub repo" }
     greeter.open(win)
     local names, wins = column()
     assert.same({ "greeter", "todo" }, names)
-    assert.is_false(vim.wo[wins[2]].winfixheight)
+    assert.same({ "# Review queue" }, vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(wins[1]), 0, -1, false))
+    assert.is_true(vim.api.nvim_win_get_height(wins[1]) > vim.api.nvim_win_get_height(wins[2]))
   end)
 
   it("puts the PR away for the queue when the branch's PR goes, and the counts back when one comes", function()

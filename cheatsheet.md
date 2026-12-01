@@ -190,8 +190,8 @@ to it. It's a stack of windows, top to bottom:
    [my PRs](#my-prs-spacerm) counts, held to their height. It doesn't depend on
    the branch.
 
-   Without a PR, in a repo with a GitHub remote, this is the whole queue
-   instead, taking the room from the start (it says so while it fetches), rendered as markdown: a `#` heading
+   Without a PR, in a repo, this is the whole queue instead, taking the room
+   from the start (it says so while it fetches, or why it couldn't), rendered as markdown: a `#` heading
    per list with its counts by tier, a `##` per tier, then each PR as a `###`
    (number and title), its author and why it's there, and its `+adds -dels`
    (generated files left out; the PR's header has the breakdown by tier). Your team's PRs are only
@@ -203,8 +203,7 @@ to it. It's a stack of windows, top to bottom:
    third of the room under the PR or the queue, and fills everything below the
    counts otherwise.
 
-In a repo with no GitHub remote, and outside a git repo, the greeter is just
-the counts and the todo list. The windows around the counts close as soon as anything takes the
+Outside a git repo the greeter is just the counts and the todo list. The windows around the counts close as soon as anything takes the
 greeter's place: a file, a terminal, an agent chat (`Ctrl+B Z`), any buffer.
 Floats don't count. They come back whenever the greeter is shown again, and
 showing it never adds a second set.
