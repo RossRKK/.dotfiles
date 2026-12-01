@@ -4,7 +4,8 @@
 local assert = require("luassert")
 local greeter = require("config.greeter")
 local todo = require("config.todo")
-local rq = require("util.reviewqueue")
+require("tests.helpers.plugins").add("nitpick.nvim")
+local rq = require("nitpick.queue")
 
 --- The text of a row of chunks.
 ---@param chunks greeter.Chunk[]
@@ -224,7 +225,7 @@ describe("greeter.mine_line", function()
 end)
 
 describe("greeter.pr_base", function()
-  local rq = require("util.reviewqueue")
+  local rq = require("nitpick.queue")
   local root = "/repo/wt"
   local saved_key
 

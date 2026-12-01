@@ -43,6 +43,9 @@ return {
           require("config.greeter").go_to_pr(vim.fs.normalize(require("config.workspace").cwd()), row)
         end,
       })
+      -- The review queue refreshes in the background, so <leader>rq opens at once
+      -- and the greeter can show what's waiting.
+      require("util.reviewqueue").setup()
     end,
   },
 }

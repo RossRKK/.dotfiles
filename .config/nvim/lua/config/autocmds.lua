@@ -95,6 +95,3 @@ require("config.greeter").setup()
 require("config.windows").setup()
 -- ]q and friends, and Enter in the quickfix list, land in the main window.
 require("config.quickfix").setup()
--- The review queue refreshes in the background, so <leader>rq opens at once
--- and the greeter can show what's waiting (util/reviewqueue.lua).
-require("util.reviewqueue").setup()

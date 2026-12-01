@@ -235,7 +235,7 @@ end
 ---@param root string normalized workspace root
 ---@return greeter.Chunk[][]
 function M.queue_rows(root)
-  local rq = require("util.reviewqueue")
+  local rq = require("nitpick.queue")
   local rows = vim.tbl_filter(function(row)
     return row ~= false
   end, { M.queue_line(rq.counts(root)) or false, M.mine_line(rq.counts(root, "mine")) or false })
@@ -633,7 +633,7 @@ function M.pr_base(root, branch)
     end
     return nil
   end
-  local rq = require("util.reviewqueue")
+  local rq = require("nitpick.queue")
   local key = rq.key(root)
   local entry = key and rq.cache[key]
   for _, list in ipairs({ entry and entry.items or {}, entry and entry.mine or {} }) do
@@ -655,7 +655,7 @@ function M.on_review_toggle(on, root)
   if not on then
     -- Leaving review mode usually means a review just went in: the queue's
     -- count should drop now, not at the next timer tick.
-    require("util.reviewqueue").refresh(root)
+    require("nitpick.queue").refresh(root)
     return
   end
   local report = reports[root]
@@ -944,7 +944,7 @@ function M.setup()
 
   vim.api.nvim_create_autocmd("User", {
     group = group,
-    pattern = "ReviewQueueChanged",
+    pattern = "NitpickQueueChanged",
     callback = M.redraw,
   })
 
