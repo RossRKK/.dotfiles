@@ -1,9 +1,9 @@
--- PR numbers in agent chats, found for config/pr_banners.lua to draw as nitpick's banners.
+-- PR numbers in agent chats, found for config/pr_numbers.lua to draw as nitpick's banners.
 
 local assert = require("luassert")
-local pr_banners = require("config.pr_banners")
+local pr_numbers = require("config.pr_numbers")
 
-describe("pr_banners.matches", function()
+describe("pr_numbers.matches", function()
   for _, case in ipairs({
     { "PR #123 is up", { { 3, 7, 123 } } },
     { "stacked on #12, then OxIonics/ionics#9483.", { { 11, 14, 12 }, { 36, 41, 9483 } } },
@@ -16,12 +16,12 @@ describe("pr_banners.matches", function()
     { "not /pulls/12 or /pull/12a", {} },
   }) do
     it(("finds %d PR number(s) in %q"):format(#case[2], case[1]), function()
-      assert.same(case[2], pr_banners.matches(case[1]))
+      assert.same(case[2], pr_numbers.matches(case[1]))
     end)
   end
 end)
 
-describe("pr_banners.setup", function()
+describe("pr_numbers.setup", function()
   local saved, drawn
 
   before_each(function()
@@ -40,7 +40,7 @@ describe("pr_banners.setup", function()
       end
       return saved.set_extmark(buf, space, row, col, opts)
     end
-    pr_banners.setup()
+    pr_numbers.setup()
   end)
 
   after_each(function()
