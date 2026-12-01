@@ -6,6 +6,7 @@ local M = {}
 
 local async = require("nitpick.async")
 local review_size = require("triage.size")
+local pr_colour = require("nitpick.pr_colour")
 local queue = require("nitpick.queue")
 
 local sizes -- defined below its caller
@@ -192,9 +193,10 @@ function show(list, entry, dir)
     vim.notify(view.empty, vim.log.levels.INFO, { title = view.title })
     return
   end
-  -- The size columns are as wide as the widest size, so the titles line up.
-  local adds_w, dels_w = 0, 0
+  -- The number and size columns are as wide as the widest, so the titles line up.
+  local number_w, adds_w, dels_w = 0, 0, 0
   for _, it in ipairs(its) do
+    number_w = math.max(number_w, #tostring(it.pr.number))
     if it.pr.size then
       local adds, dels = review_size.counts(it.pr.size)
       adds_w, dels_w = math.max(adds_w, #adds), math.max(dels_w, #dels)
@@ -254,7 +256,8 @@ function show(list, entry, dir)
       end
       local chunks = {
         { ("%-11s "):format(tier.label), tier.hl },
-        { ("#%-5d "):format(item.pr.number), "SnacksPickerIdx" },
+        pr_colour.banner(item.pr.number),
+        { (" "):rep(number_w - #tostring(item.pr.number) + 1) },
         { (" "):rep(adds_w - #adds) .. adds .. " ", "Added" },
         { dels .. (" "):rep(dels_w - #dels) .. "  ", "Removed" },
         { item.pr.title .. " " },

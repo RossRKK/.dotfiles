@@ -89,6 +89,14 @@ describe("reviewqueue.pick", function()
     end)
   end
 
+  it("draws each row's PR number as its banner, padded to the widest number", function()
+    queue.cache.repo.items[2] = { pr = vim.tbl_extend("force", queue.cache.repo.items[1].pr, { number = 12345 }), verdict = { tier = 1, reason = "r" } }
+    rq.pick("items")
+    local chunks = opts.format(opts.items[1])
+    assert.same(require("nitpick.pr_colour").banner(7), chunks[2])
+    assert.equals("     ", chunks[3][1], "under 12345's, then a gap")
+  end)
+
   it("leaves my PRs without the review queue's marks", function()
     rq.pick("mine")
     assert.is_nil(opts.win.input.keys["<a-c>"])
