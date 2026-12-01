@@ -124,14 +124,13 @@ describe("reviewqueue.setup's queue buffer", function()
     assert.same({ 7, "/repo", "review" }, opened)
   end)
 
-  it("draws a PR's size by tier as a line under it, nothing before it is sized", function()
+  it("draws a PR's reviewed lines as a line under it, without the breakdown by tier, nothing before it is sized", function()
     rq.setup()
-    local size = require("triage.size").summarize({ { path = "a.rs", additions = 12, deletions = 3 } })
-    local lines = given.details({ size = size })
-    assert.equals(1, #lines)
-    assert.matches("^%+12 %-3  .*15 code$", table.concat(vim.tbl_map(function(c)
-      return c[1]
-    end, lines[1])))
+    local size = require("triage.size").summarize({
+      { path = "a.rs", additions = 12, deletions = 3 },
+      { path = "Cargo.lock", additions = 900, deletions = 0 },
+    })
+    assert.same({ { { "+12", "Added" }, { " " }, { "-3", "Removed" } } }, given.details({ size = size }))
     assert.same({}, given.details({}))
   end)
 end)

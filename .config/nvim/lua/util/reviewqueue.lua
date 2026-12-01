@@ -22,12 +22,17 @@ function M.setup()
   })
 end
 
---- A PR's diff line in the queue buffer: its size by review tier, counts, bar and
---- legend, as the PR's own header shows it; none until sized.
+--- A PR's diff line in the queue buffer: the lines it asks reviewing, "+12 -3"
+--- (generated files left out); none until sized. The breakdown by tier is the
+--- PR header's, where the review starts.
 ---@param pr nitpick.queue.PR
 ---@return { [1]: string, [2]: string? }[][]
 function M.size_details(pr)
-  return pr.size and { review_size.chunks(pr.size, "Comment") } or {}
+  if not pr.size then
+    return {}
+  end
+  local adds, dels = review_size.counts(pr.size)
+  return { { { adds, "Added" }, { " " }, { dels, "Removed" } } }
 end
 
 -- ---------------------------------------------------------------------------

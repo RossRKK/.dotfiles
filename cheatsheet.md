@@ -193,8 +193,8 @@ to it. It's a stack of windows, top to bottom:
    Without a PR, once the queue has been fetched from GitHub, this is the
    whole queue instead, taking the room, rendered as markdown: a `#` heading
    per list with its counts by tier, a `##` per tier, then each PR as a `###`
-   (number and title), its author and why it's there, and its diff line
-   (`+adds -dels`, bar and legend by review tier). Your team's PRs are only
+   (number and title), its author and why it's there, and its `+adds -dels`
+   (generated files left out; the PR's header has the breakdown by tier). Your team's PRs are only
    counted, so what's on you stays near the top (`Space+rq` lists them).
    `Enter` on any of a PR's lines opens it as the pickers do (a worktree tab,
    in review mode), `gx` opens it in the browser, and `Alt+c`/`Alt+x` mark a
