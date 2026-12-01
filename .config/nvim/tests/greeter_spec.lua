@@ -406,6 +406,19 @@ describe("greeter's PR windows", function()
       counts = rq.counts,
       key = rq.key,
       pr_buffer = package.loaded["nitpick.pr_buffer"],
+      queue_buffer = package.loaded["nitpick.queue_buffer"],
+    }
+    rq.cache["/repo"] = { at = 0, items = {}, mine = {} }
+    package.loaded["nitpick.queue_buffer"] = {
+      buffer = function()
+        local existing = vim.fn.bufnr("nitpick://queue/repo")
+        if existing ~= -1 then
+          return existing
+        end
+        local buf = vim.api.nvim_create_buf(false, true)
+        vim.api.nvim_buf_set_name(buf, "nitpick://queue/repo")
+        return buf
+      end,
     }
     todo.FILE = todo_file
     rq.counts = function() end
@@ -444,8 +457,10 @@ describe("greeter's PR windows", function()
   after_each(function()
     todo.FILE, rq.counts, rq.key = saved.file, saved.counts, saved.key
     package.loaded["nitpick.pr_buffer"] = saved.pr_buffer
+    package.loaded["nitpick.queue_buffer"] = saved.queue_buffer
+    rq.cache["/repo"] = nil
     for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-      if vim.startswith(vim.api.nvim_buf_get_name(buf), "nitpick://pr/") then
+      if vim.startswith(vim.api.nvim_buf_get_name(buf), "nitpick://") then
         vim.api.nvim_buf_delete(buf, { force = true })
       end
     end
@@ -485,21 +500,31 @@ describe("greeter's PR windows", function()
     assert.is_true(vim.api.nvim_win_get_height(wins[1]) > vim.api.nvim_win_get_height(wins[3]))
   end)
 
-  it("has only the todo list under the queue for a branch without a PR", function()
+  it("shows the repo's whole queue in the PR's place for a branch without a PR", function()
     greeter.prs[root].pr = false
+    greeter.open(win)
+    local names, wins = column()
+    assert.same({ "nitpick://queue/repo", "greeter", "todo" }, names)
+    assert.is_true(vim.api.nvim_win_get_height(wins[1]) > vim.api.nvim_win_get_height(wins[3]))
+  end)
+
+  it("has only the todo list under the counts until the queue has been fetched", function()
+    greeter.prs[root].pr = false
+    rq.cache["/repo"] = nil
     greeter.open(win)
     local names, wins = column()
     assert.same({ "greeter", "todo" }, names)
     assert.is_false(vim.wo[wins[2]].winfixheight)
   end)
 
-  it("puts the PR away when the branch's PR goes", function()
+  it("swaps the PR for the queue in the same window when the branch's PR goes", function()
     greeter.open(win)
+    local _, before = column()
     greeter.prs[root].pr = false
     greeter.redraw()
-    local names, wins = column()
-    assert.same({ "greeter", "todo" }, names)
-    assert.is_false(vim.wo[wins[2]].winfixheight)
+    local names, after = column()
+    assert.same({ "nitpick://queue/repo", "greeter", "todo" }, names)
+    assert.equals(before[1], after[1])
   end)
 
   it("shows the branch's new PR in the same window", function()

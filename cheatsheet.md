@@ -186,15 +186,22 @@ to it. It's a stack of windows, top to bottom:
    its author), `Space+rc` comments on the PR, both in the compose box. It
    refreshes itself when the branch or HEAD moves, unless it holds unsaved
    edits. `:NitpickPr [n]` opens any PR the same way.
+
+   Without a PR, the repo's whole queue takes this place once it has been
+   fetched from GitHub: the review queue and my PRs, each by tier, as in the
+   pickers, each row with its `+adds -dels`. `Enter` opens the PR under the
+   cursor as the pickers do (a worktree tab, in review mode), `gx` opens it in
+   the browser, and `Alt+c`/`Alt+x` mark a review-queue PR replied or mute it.
+   It redraws as the queue refreshes.
 2. **Review queue** — the [review queue](#review-queue-spacerq) and
    [my PRs](#my-prs-spacerm) counts, held to their height. It doesn't depend on
    the branch.
 3. **Todo list** — `~/todo.md`, the real file, so edit it there. It keeps a
-   third of the room under a PR, and fills everything below the queue without
-   one.
+   third of the room under the PR or the queue, and fills everything below the
+   counts without either.
 
-Without a PR, and outside a git repo, the greeter is just the queue and the
-todo list. The windows around the queue close as soon as anything takes the
+In a repo with no GitHub remote, and outside a git repo, the greeter is just
+the counts and the todo list. The windows around the counts close as soon as anything takes the
 greeter's place: a file, a terminal, an agent chat (`Ctrl+B Z`), any buffer.
 Floats don't count. They come back whenever the greeter is shown again, and
 showing it never adds a second set.

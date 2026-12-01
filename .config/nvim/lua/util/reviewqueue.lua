@@ -10,9 +10,27 @@ local queue = require("nitpick.queue")
 
 local sizes -- defined below its caller
 
---- Start nitpick's background refresh, sizing each listed PR as it lands.
+--- Start nitpick's background refresh, sizing each listed PR as it lands, and
+--- have its queue buffer open a PR as the pickers do, with its size.
 function M.setup()
   queue.setup({ annotate = sizes })
+  require("nitpick.queue_buffer").setup({
+    open = function(pr, dir, list, verdict)
+      M.open(pr, dir, M.open_mode(list == "mine", verdict))
+    end,
+    columns = M.size_columns,
+  })
+end
+
+--- A PR's diff size as the queue buffer's column: "+12 -3", nothing until sized.
+---@param pr nitpick.queue.PR
+---@return { [1]: string, [2]: string? }[]
+function M.size_columns(pr)
+  if not pr.size then
+    return {}
+  end
+  local adds, dels = review_size.counts(pr.size)
+  return { { adds, "Added" }, { " " }, { dels, "Removed" } }
 end
 
 -- ---------------------------------------------------------------------------

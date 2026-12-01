@@ -95,3 +95,39 @@ describe("reviewqueue.pick", function()
     assert.is_nil(opts.win.input.keys["<a-x>"])
   end)
 end)
+
+describe("reviewqueue.setup's queue buffer", function()
+  local saved, given
+
+  before_each(function()
+    saved = { setup = queue.setup, buffer_setup = require("nitpick.queue_buffer").setup, open = rq.open }
+    queue.setup = function() end
+    require("nitpick.queue_buffer").setup = function(opts)
+      given = opts
+    end
+  end)
+
+  after_each(function()
+    queue.setup, rq.open = saved.setup, saved.open
+    require("nitpick.queue_buffer").setup = saved.buffer_setup
+  end)
+
+  it("opens a PR as the pickers do", function()
+    local opened
+    rq.open = function(pr, dir, mode)
+      opened = { pr.number, dir, mode }
+    end
+    rq.setup()
+    given.open({ number = 8 }, "/repo", "mine", { tier = 1, reason = "", review = true })
+    assert.same({ 8, "/repo", "answer" }, opened)
+    given.open({ number = 7 }, "/repo", "items", { tier = 2, reason = "" })
+    assert.same({ 7, "/repo", "review" }, opened)
+  end)
+
+  it("draws a PR's size as its column, nothing before it is sized", function()
+    rq.setup()
+    local size = require("triage.size").summarize({ { path = "a.rs", additions = 12, deletions = 3 } })
+    assert.same({ { "+12", "Added" }, { " " }, { "-3", "Removed" } }, given.columns({ size = size }))
+    assert.same({}, given.columns({}))
+  end)
+end)

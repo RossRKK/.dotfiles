@@ -142,9 +142,20 @@ function M.redraw()
   end
 end
 
---- Fill `win`'s greeter and the windows around it. For a branch with a PR,
---- top to bottom: the PR taking the room, the queue held to its lines, the
---- todo list keeping a share. Without a PR, the queue and the todo list taking
+--- Whether `root`'s repo has a review queue to show: one fetched from GitHub,
+--- so a repo with no GitHub remote (or before the first fetch) shows none.
+---@param root string
+---@return boolean
+function M.has_queue(root)
+  local queue = require("nitpick.queue")
+  local entry = queue.cache[queue.key(root) or ""]
+  return entry ~= nil and entry.items ~= nil
+end
+
+--- Fill `win`'s greeter and the windows around it, top to bottom: the detail
+--- taking the room, the queue's counts held to their lines, the todo list
+--- keeping a share. The detail is the branch's PR, else the repo's whole queue
+--- (nitpick's queue buffer) once fetched; without either the todo list takes
 --- the room.
 ---@param win integer
 ---@param todo_file string
@@ -154,42 +165,45 @@ function lay_out(win, todo_file)
   local tab = vim.api.nvim_win_get_tabpage(win)
   M.draw(buf, M.queue_rows(root), vim.api.nvim_win_get_width(win))
   local pr = M.branch_pr(root)
-  local pr_buf, fresh = nil, false
+  local detail_buf, fresh = nil, false
   if pr then
-    pr_buf, fresh = pr_buffer(pr)
+    detail_buf, fresh = pr_buffer(pr)
+  elseif M.has_queue(root) then
+    detail_buf, fresh = require("nitpick.queue_buffer").buffer(root), true
   end
   local todo_win = require("config.todo").window(tab, todo_file)
 
-  local pr_win, shown = place(tab, "pr", pr_buf, win, { split = "above", win = win })
-  if shown and not fresh then
-    require("nitpick.pr_buffer").refresh(pr_buf)
+  local detail_win, shown = place(tab, "detail", detail_buf, win, { split = "above", win = win })
+  -- A PR coming back into view may be stale; the queue redraws itself as it refreshes.
+  if pr and shown and not fresh then
+    require("nitpick.pr_buffer").refresh(detail_buf)
   end
 
   for option, value in pairs(PANE_WO) do
     vim.wo[win][0][option] = value
   end
-  if pr_win then
-    size_column(pr_win, win, todo_win, shown == "opened")
+  if detail_win then
+    size_column(detail_win, win, todo_win, shown == "opened")
   end
   if todo_win then
-    vim.wo[todo_win].winfixheight = pr_win ~= nil
+    vim.wo[todo_win].winfixheight = detail_win ~= nil
   end
   require("config.windows").hold_height(win, vim.api.nvim_buf_line_count(buf))
 end
 
---- Size a PR's column, top to bottom: the PR to what is left, the queue to its
---- rows, the todo list to its height (a third of the room when the PR has just
+--- Size the detail's column, top to bottom: the detail to what is left, the queue to its
+--- rows, the todo list to its height (a third of the room when the detail has just
 --- opened). Set explicitly, top down, the last window taking what is left: with
 --- some windows fixed, nvim hands a resize's spare rows to whichever neighbour
---- it picks, not to the PR.
----@param pr_win integer
+--- it picks, not to the detail.
+---@param detail_win integer
 ---@param queue_win integer
 ---@param todo_win integer?
 ---@param share boolean
-function size_column(pr_win, queue_win, todo_win, share)
-  local pr_entry = { pr_win }
+function size_column(detail_win, queue_win, todo_win, share)
+  local detail_entry = { detail_win }
   local entries = {
-    pr_entry,
+    detail_entry,
     { queue_win, vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(queue_win)) },
   }
   local total, fixed = 0, 0
@@ -204,7 +218,7 @@ function size_column(pr_win, queue_win, todo_win, share)
     entries[#entries + 1] = { todo_win, todo }
     fixed = fixed + todo
   end
-  pr_entry[2] = math.max(1, total - fixed)
+  detail_entry[2] = math.max(1, total - fixed)
   for _, entry in ipairs(entries) do
     vim.wo[entry[1]].winfixheight = false
   end
@@ -296,7 +310,7 @@ function branch_pr_buffer(root)
 end
 
 -- The windows above the queue, by the part of the greeter they show.
----@alias greeter.Part "pr"
+---@alias greeter.Part "detail"
 
 --- `tab`'s window showing `part`, if it has one.
 ---@param tab integer
