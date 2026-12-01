@@ -304,6 +304,8 @@ worktree's directory name until its Claude is up. A session in its standing
 role from `~/.config/claude-roles` is the whole label (`dotty`). (The
 OS window title still tracks the workspace you're _in_.)
 
+In an agent chat, a PR number (`#123`, or the number in a `…/pull/123` URL) is drawn as its banner, white on the colour that PR has in the review queue and its PR buffer.
+
 Opening a workspace starts **an agent chat in terminal 1**, continuing that
 directory's newest conversation (as `claude --continue` would), or a new one if
 there is none. Once a session starts, the `claude-plugins/session-identity`

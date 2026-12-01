@@ -95,3 +95,5 @@ require("config.greeter").setup()
 require("config.windows").setup()
 -- ]q and friends, and Enter in the quickfix list, land in the main window.
 require("config.quickfix").setup()
+-- PR numbers in agent chats drawn as nitpick's banners.
+require("config.pr_banners").setup()
