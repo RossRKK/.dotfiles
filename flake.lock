@@ -165,11 +165,11 @@
     "nitpick": {
       "flake": false,
       "locked": {
-        "lastModified": 1796140049,
-        "narHash": "sha256-dEOXAvKxgzH5ELSMk6Ch8dFOcb6yKqP28BjbMwAhZCg=",
+        "lastModified": 1796142172,
+        "narHash": "sha256-Jn5t4JFwbq204I4AuP91u+41tJjtRjpp980LM0/fjjE=",
         "owner": "RossRKK",
         "repo": "nitpick.nvim",
-        "rev": "8bdf83b6e9b2bdb0e9ec5a6913cd7e8984715e17",
+        "rev": "edc32fb985fab7d76e951124c66ad30aa4b573d6",
         "type": "github"
       },
       "original": {
