@@ -2,7 +2,7 @@
 
 local assert = require("luassert")
 
-require("tests.helpers.plugins").add("tokyonight.nvim", "render-markdown.nvim")
+require("tests.helpers.plugins").add("tokyonight.nvim", "render-markdown.nvim", "nitpick.nvim")
 
 -- As config/options.lua sets them, before the render-markdown spec reads them for its raw view.
 vim.o.wrap = true

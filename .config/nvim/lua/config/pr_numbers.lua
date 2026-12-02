@@ -1,16 +1,17 @@
 -- PR numbers ("#123", "owner/repo#123", "…/pull/123"): found in text, drawn in
--- agent chats as nitpick's banners so a PR an agent mentions has the colour it
--- has in the review queue and its PR buffer, and opened from under the cursor,
--- in the browser (gx) or as nitpick's PR buffer (gd).
+-- rendered markdown as nitpick's pills so a PR has the colour it has in the
+-- review queue and its PR buffer, and opened from under the cursor, in the
+-- browser (gx) or as nitpick's PR buffer (gd).
 
 local M = {}
 
-local ns = vim.api.nvim_create_namespace("pr_banners")
+local skipped_ranges -- defined below its caller
 
 -- Over render-markdown's own colours for the text around a number.
 local PRIORITY = 10000
 
-local FILETYPES = { AgenticChat = true }
+-- Code is rarely a PR number, and a link's destination is concealed, where a cap would still draw.
+local SKIP = "[(code_span) (link_destination)] @skip"
 
 ---@class pr_numbers.Repo
 ---@field owner string
@@ -130,24 +131,49 @@ function M.open(match, root)
   end)
 end
 
---- Draw the banners in every agent chat, line by line as nvim draws them.
-function M.setup()
-  vim.api.nvim_set_decoration_provider(ns, {
-    on_win = function(_, _, buf)
-      return FILETYPES[vim.bo[buf].filetype] == true
-    end,
-    on_line = function(_, _, buf, row)
-      local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
+--- render-markdown's handler for inline text, beside its own: each PR number in
+--- its colour between caps, the caps hidden on the cursor's line so the cursor
+--- moves over the number as written.
+---@type render.md.Handler
+M.pills = {
+  extends = true,
+  parse = function(ctx)
+    local colour = require("nitpick.pr_colour")
+    local skips = skipped_ranges(ctx.root, ctx.buf)
+    local first, first_col, last, last_col = ctx.root:range()
+    local marks = {} ---@type render.md.Mark[]
+    for row, line in ipairs(vim.api.nvim_buf_get_lines(ctx.buf, first, last + 1, false)) do
+      row = first + row - 1
+      local from, to = row == first and first_col or 0, row == last and last_col or #line
       for _, m in ipairs(M.matches(line)) do
-        vim.api.nvim_buf_set_extmark(buf, ns, row, m[1], {
-          end_col = m[2],
-          hl_group = require("nitpick.pr_colour").hl(m[3]),
-          ephemeral = true,
-          priority = PRIORITY,
-        })
+        if m[1] >= from and m[2] <= to and not skips(row, m[1]) then
+          local cap = colour.cap_hl(m[3])
+          vim.list_extend(marks, {
+            { conceal = false, start_row = row, start_col = m[1], opts = { end_col = m[2], hl_group = colour.hl(m[3]), priority = PRIORITY } },
+            { conceal = true, start_row = row, start_col = m[1], opts = { virt_text = { { colour.CAPS[1], cap } }, virt_text_pos = "inline" } },
+            { conceal = true, start_row = row, start_col = m[2], opts = { virt_text = { { colour.CAPS[2], cap } }, virt_text_pos = "inline" } },
+          })
+        end
       end
-    end,
-  })
+    end
+    return marks
+  end,
+}
+
+--- Whether a (0-based) row and column of `root`'s text is in code or a link's destination.
+---@param root TSNode
+---@param buf integer
+---@return fun(row: integer, col: integer): boolean
+function skipped_ranges(root, buf)
+  local nodes = {} ---@type TSNode[]
+  for _, node in vim.treesitter.query.parse("markdown_inline", SKIP):iter_captures(root, buf) do
+    nodes[#nodes + 1] = node
+  end
+  return function(row, col)
+    return vim.iter(nodes):any(function(node)
+      return vim.treesitter.node_contains(node, { row, col, row, col + 1 })
+    end)
+  end
 end
 
 return M

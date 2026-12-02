@@ -29,6 +29,8 @@ local spec = {
       pipe_table = { grid = true },
       -- The bar overlays the indent that breakindentopt's list:-1 hangs a wrapped quote or item by.
       quote = { repeat_linebreak = true },
+      -- PR numbers as nitpick's pills, in the colour each PR has in the review queue.
+      custom_handlers = { markdown_inline = require("config.pr_numbers").pills },
       win_options = {
         breakindentopt = { default = vim.o.breakindentopt, rendered = "list:-1,sbr" },
       },

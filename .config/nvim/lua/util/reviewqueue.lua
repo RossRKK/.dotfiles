@@ -254,14 +254,13 @@ function show(list, entry, dir)
       if item.pr.size then
         adds, dels = review_size.counts(item.pr.size)
       end
-      local chunks = {
-        { ("%-11s "):format(tier.label), tier.hl },
-        pr_colour.banner(item.pr.number),
+      local chunks = vim.list_extend({ { ("%-11s "):format(tier.label), tier.hl } }, pr_colour.pill(item.pr.number))
+      vim.list_extend(chunks, {
         { (" "):rep(number_w - #tostring(item.pr.number) + 1) },
         { (" "):rep(adds_w - #adds) .. adds .. " ", "Added" },
         { dels .. (" "):rep(dels_w - #dels) .. "  ", "Removed" },
         { item.pr.title .. " " },
-      }
+      })
       if not view.mine then -- they're all mine: the author says nothing
         chunks[#chunks + 1] = { "@" .. item.pr.author .. " ", "SnacksPickerComment" }
       end
