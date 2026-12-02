@@ -298,6 +298,7 @@ in
       tree-sitter
       stylua
       prettierd
+      prettier # Markdown: CLI flags force prose wrapping over a project config
       ruff
       shfmt
       shellcheck

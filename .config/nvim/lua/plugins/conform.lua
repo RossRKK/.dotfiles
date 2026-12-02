@@ -15,15 +15,12 @@ return {
       },
     },
     opts = {
-      -- prettierd takes no CLI options -- it reads a project prettier config, or
-      -- falls back to PRETTIERD_DEFAULT_CONFIG when a project has none. Point that
-      -- at our defaults so bare Markdown reflows prose to 80 and aligns tables;
-      -- projects with their own prettier config still win.
+      -- Prettier's CLI flags override a project config, which prettierd can't
+      -- take, so prose wraps at textwidth even where the project leaves it alone.
       formatters = {
-        prettierd = {
-          env = {
-            PRETTIERD_DEFAULT_CONFIG = require("util.config_dir") .. "/prettierd-default.json",
-          },
+        markdown_prose = {
+          inherit = "prettier",
+          prepend_args = { "--prose-wrap", "always", "--print-width", "80" },
         },
       },
       -- No format_on_save: formatting is manual, via <leader>cf (see keys).
@@ -55,7 +52,7 @@ return {
         css = { "prettierd" },
         scss = { "prettierd" },
         html = { "prettierd" },
-        markdown = { "prettierd" },
+        markdown = { "markdown_prose" },
       },
     },
   },
