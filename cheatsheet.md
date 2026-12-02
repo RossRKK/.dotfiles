@@ -304,7 +304,7 @@ worktree's directory name until its Claude is up. A session in its standing
 role from `~/.config/claude-roles` is the whole label (`dotty`). (The
 OS window title still tracks the workspace you're _in_.)
 
-In an agent chat, a PR number (`#123`, or the number in a `…/pull/123` URL) is drawn as its banner, white on the colour that PR has in the review queue and its PR buffer. On github.com, nitpick's Tampermonkey script (`userscript/nitpick-pr-colour.user.js`) draws them in the same colours.
+In an agent chat, a PR number (`#123`, or the number in a `…/pull/123` URL) is drawn as its banner, white on the colour that PR has in the review queue and its PR buffer. On github.com, nitpick's Tampermonkey script (`userscript/nitpick-pr-colour.user.js`) draws them as bold pills in the same colours, each a link to its PR.
 
 Opening a workspace starts **an agent chat in terminal 1**, continuing that
 directory's newest conversation (as `claude --continue` would), or a new one if
