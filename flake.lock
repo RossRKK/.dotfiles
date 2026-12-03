@@ -3,11 +3,11 @@
     "agentic": {
       "flake": false,
       "locked": {
-        "lastModified": 1795619776,
-        "narHash": "sha256-8rtJpmjXyvRR081CDshLPGf0sCj+cDD4fIoRYzS3x8M=",
+        "lastModified": 1796292053,
+        "narHash": "sha256-VqxizNiHtu3rFoG4TN6w77dAPWzy75zE1jICrVBjFqc=",
         "owner": "RossRKK",
         "repo": "agentic.nvim",
-        "rev": "591edd7620309f1dfc5676a08cb48e6904131c96",
+        "rev": "a9d322988fd6eedb6d48374bb84ebaefdd62794b",
         "type": "github"
       },
       "original": {
@@ -39,11 +39,11 @@
     "fishmonger": {
       "flake": false,
       "locked": {
-        "lastModified": 1795692436,
-        "narHash": "sha256-pWsOHIVY6ZomTbNWZhhbOFqVoFYSfoTISin4u7WKI9Q=",
+        "lastModified": 1796291106,
+        "narHash": "sha256-mxDtGYlwDfQ3dOsWpTsw8RmKO5e7Amh3Umy3Ba0K5bg=",
         "owner": "RossRKK",
         "repo": "fishmonger.nvim",
-        "rev": "022ea11c0140e0586c04a34009c771913f24e9bc",
+        "rev": "cff0c5e0aeae35317707848476c6d632eb424fdc",
         "type": "github"
       },
       "original": {
