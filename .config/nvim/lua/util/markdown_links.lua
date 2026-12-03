@@ -1,8 +1,8 @@
--- File and anchor links are left to marksman; only URLs need opening outside nvim.
+-- Heading anchors are left to marksman, which only resolves links between markdown files.
 local M = {}
 
 -- Declared ahead so the helpers can follow the code that uses them.
-local destination, definition, normalize, child, unwrap
+local destination, definition, normalize, child, unwrap, file
 
 local link_types = {
   inline_link = true,
@@ -13,12 +13,18 @@ local link_types = {
   shortcut_link = true,
 }
 
---- The URL of the markdown link at `cursor` in `buf`, or nil when the cursor isn't
---- on a link or its destination has no URL scheme (a file, an anchor).
+---@alias markdown_links.Target
+---| { kind: "url", url: string }
+---| { kind: "file", path: string, line: integer? }
+
+--- Where the markdown link at `cursor` in `buf` goes: a URL, or an existing file (at a GitHub
+--- `#L<n>` line) with a relative path taken from `base`. Nil off a link, for a missing file,
+--- or for a heading anchor.
 ---@param buf integer
 ---@param cursor [integer, integer] (1-based row, 0-based byte column), as nvim_win_get_cursor
----@return string?
-function M.url_at(buf, cursor)
+---@param base string the directory relative paths resolve against
+---@return markdown_links.Target?
+function M.target_at(buf, cursor, base)
   local parser = vim.treesitter.get_parser(buf, nil, { error = false })
   if not parser then
     return nil
@@ -31,7 +37,14 @@ function M.url_at(buf, cursor)
     node = node:parent()
   end
   local target = node and destination(buf, parser, node)
-  return target and M.url(target)
+  if not target then
+    return nil
+  end
+  local url = M.url(target)
+  if url then
+    return { kind = "url", url = url }
+  end
+  return file(target, base)
 end
 
 --- `text` itself when it starts with a URL scheme (CommonMark's 2-32 characters), else nil.
@@ -94,6 +107,24 @@ function child(node, kind)
       return found
     end
   end
+end
+
+--- The existing file `target` names, relative to `base`, with the line a `#L<n>` fragment gives.
+---@param target string
+---@param base string
+---@return markdown_links.Target?
+function file(target, base)
+  local path, fragment = target:match("^([^#]*)#?(.*)$")
+  local line = fragment:match("^L(%d+)")
+  if path == "" or (fragment ~= "" and not line) then
+    return nil
+  end
+  path = vim.uri_decode(path)
+  local full = vim.fs.normalize(vim.startswith(path, "/") and path or base .. "/" .. path)
+  if vim.fn.filereadable(full) == 0 then
+    return nil
+  end
+  return { kind = "file", path = full, line = tonumber(line) }
 end
 
 -- Autolinks and `<...>` destinations keep their angle brackets in the tree.

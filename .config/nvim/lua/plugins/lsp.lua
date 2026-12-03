@@ -162,19 +162,28 @@ return {
         refresh_venv(vim.api.nvim_get_current_buf())
       end, { desc = "Re-point basedpyright at the nearest .venv" })
 
+      -- A file's links are relative to it; an agent chat's paths are relative to the agent's cwd.
+      local function link_base()
+        local name = vim.api.nvim_buf_get_name(0)
+        return vim.bo.buftype == "" and name ~= "" and vim.fs.dirname(name) or vim.fn.getcwd()
+      end
+
       -- Chooses at call time, so gd's FileType and LspAttach mappings are interchangeable.
       local function go_to_definition()
         local pr_numbers = require("config.pr_numbers")
         local pr = pr_numbers.under_cursor()
-        local url = not pr and require("util.markdown_links").url_at(0, vim.api.nvim_win_get_cursor(0))
+        local link = not pr
+          and require("util.markdown_links").target_at(0, vim.api.nvim_win_get_cursor(0), link_base())
         if pr then
           -- A PR number opens as nitpick's PR buffer, a bare one in the workspace's repo.
           pr_numbers.open(pr, vim.fn.getcwd())
-        elseif url then
-          local _, err = vim.ui.open(url)
+        elseif link and link.kind == "url" then
+          local _, err = vim.ui.open(link.url)
           if err then
             vim.notify(err, vim.log.levels.ERROR)
           end
+        elseif link then
+          require("config.windows").open(link.path, link.line)
         elseif next(vim.lsp.get_clients({ bufnr = 0, method = "textDocument/definition" })) then
           Snacks.picker.lsp_definitions()
         else

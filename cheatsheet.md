@@ -424,7 +424,7 @@ terminal 1 comes back: other terminals' jobs and the open files don't.
 
 | Key  | Action                                   |
 | ---- | ---------------------------------------- |
-| `gd` | Go to definition. On a PR number (`#123`, `owner/repo#123`, a PR URL's number) opens it as nitpick's PR buffer in the main window, a bare number in the workspace's repo. On a markdown link (files and agent chats) to a URL, opens it in the browser; a link to a file or `#heading` goes there |
+| `gd` | Go to definition. On a PR number (`#123`, `owner/repo#123`, a PR URL's number) opens it as nitpick's PR buffer in the main window, a bare number in the workspace's repo. On a markdown link (files and agent chats) to a URL, opens it in the browser; a relative link to any file opens it (at the line of a GitHub `#L12`), from the file's directory or an agent chat's cwd; a `#heading` goes there |
 | `gx` | On a PR number, opens the PR in the browser (a bare number in the workspace's repo); anywhere else, the builtin: the URL or path under the cursor |
 | `gi` | Go to implementation                     |
 | `gr` | Go to references                         |
