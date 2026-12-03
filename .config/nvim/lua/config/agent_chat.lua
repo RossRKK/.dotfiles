@@ -19,7 +19,7 @@ function M.setup(opts)
   options = vim.tbl_extend("force", options, opts)
 end
 
-local host, host_first, newest, start_spec, stop, paste, attach, type_into, pass_ctrl_keys, route_ctrl_key, chat_record, paint, repaint_all, title_hl, set_title_hl -- defined below their callers
+local host, adopt, host_first, newest, start_spec, stop, paste, attach, type_into, pass_ctrl_keys, route_ctrl_key, chat_record, paint, repaint_all, title_hl, set_title_hl -- defined below their callers
 
 -- A session's name and colour arrive as agent-status and Claude report them.
 vim.api.nvim_create_autocmd("User", {
@@ -35,6 +35,33 @@ vim.api.nvim_create_autocmd("User", {
 function M.new(tab)
   local fishmonger = require("fishmonger")
   host(start_spec(fishmonger.dir(tab)), fishmonger.new)
+end
+
+--- agentic's host_replacement: the session /new, /resume or a provider switch starts is an agent
+--- tab of the tabpage you are in, or comes to the front if it already is one, and takes the slot
+--- of the tab it replaces.
+---@param target agentic.SessionManager
+---@param source? agentic.SessionManager
+---@param replaces_source boolean
+---@return boolean placed
+function M.host_replacement(target, source, replaces_source)
+  local fishmonger = require("fishmonger")
+  local tab, slot = fishmonger.slot_of(target.widget.buf_nrs.chat)
+  if tab then
+    vim.api.nvim_set_current_tabpage(tab)
+    fishmonger.show(slot)
+  elseif not adopt(target, fishmonger.new) then
+    return false
+  end
+  if replaces_source then
+    ---@cast source agentic.SessionManager
+    local source_tab, source_slot = fishmonger.slot_of(source.widget.buf_nrs.chat)
+    require("agentic.session_registry").destroy(source.session_key)
+    if source_tab == vim.api.nvim_get_current_tabpage() then
+      fishmonger.move(source_slot)
+    end
+  end
+  return true
 end
 
 --- Terminal 1's agent chat in `tab`: back in session `session_id` when given, else
@@ -120,8 +147,7 @@ function newest(dir, found)
   end)
 end
 
---- Start a session from `spec` and give its chat to fishmonger through `place`,
---- which takes fishmonger.show's hosting options and says whether it found a slot.
+--- Start a session from `spec` and host it through `place`, as `adopt` does, ending it when there is no slot.
 ---@param spec agentic.SessionStartSpec
 ---@param place fun(opts: table): boolean
 function host(spec, place)
@@ -129,9 +155,18 @@ function host(spec, place)
   -- keeps the new one's key to itself; every agent tab keeps its own session.
   local registry = require("agentic.session_registry")
   local session = registry.create(nil, spec)
-  if not session then
-    return
+  if session and not adopt(session, place) then
+    registry.destroy(session.session_key)
   end
+end
+
+--- Give `session`'s chat to fishmonger through `place`, which takes fishmonger.show's
+--- hosting options and says whether it found a slot.
+---@param session agentic.SessionManager
+---@param place fun(opts: table): boolean
+---@return boolean hosted
+function adopt(session, place)
+  local registry = require("agentic.session_registry")
   local key = session.session_key
   local buf = session.widget.buf_nrs.chat
 
@@ -197,7 +232,7 @@ function host(spec, place)
     end,
   })
 
-  local hosted = place({
+  return place({
     buf = buf,
     on_show = function(win)
       registry.show_session(key, { win = win })
@@ -239,9 +274,6 @@ function host(spec, place)
       end
     end,
   })
-  if not hosted then
-    registry.destroy(key)
-  end
 end
 
 --- Append `text` to the end of the prompt in `win` and type on from there.

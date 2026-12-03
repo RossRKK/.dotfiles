@@ -664,6 +664,80 @@ describe("agent_chat.new", function()
   end)
 end)
 
+-- A session agentic starts from a chat's /new or /resume (or a provider switch), placed as this config tells it to.
+describe("a session /resume starts", function()
+  before_each(fresh)
+  after_each(unfake)
+
+  local function new()
+    agent_chat.new(vim.api.nvim_get_current_tabpage())
+    return created[#created].session
+  end
+
+  -- As agentic's replace makes the target before handing it over.
+  local function resumed()
+    return require("agentic.session_registry").create(nil, {
+      kind = "load",
+      session_id = "saved",
+      cwd = function()
+        return vim.fn.getcwd()
+      end,
+    })
+  end
+
+  local function host_replacement(target, source, replaces_source)
+    return require("plugins.agentic")[1].opts.host_replacement(target, source, replaces_source)
+  end
+
+  it("is another agent tab beside a chat that is kept", function()
+    local source = new()
+    local target = resumed()
+
+    assert.is_true(host_replacement(target, source, false))
+
+    assert.equals(target.widget.buf_nrs.chat, vim.api.nvim_win_get_buf(fishmonger.win))
+    assert.same({ vim.api.nvim_get_current_tabpage(), 2 }, { fishmonger.slot_of(target.widget.buf_nrs.chat) })
+    assert.same({}, destroyed)
+  end)
+
+  it("takes the slot of the chat it replaces, ending that chat", function()
+    local source = new()
+    local other = new()
+    fishmonger.show(1)
+    local target = resumed()
+
+    assert.is_true(host_replacement(target, source, true))
+
+    local tab = vim.api.nvim_get_current_tabpage()
+    assert.same({ source.session_key }, destroyed)
+    assert.same({ tab, 1 }, { fishmonger.slot_of(target.widget.buf_nrs.chat) })
+    assert.same({ tab, 2 }, { fishmonger.slot_of(other.widget.buf_nrs.chat) })
+    assert.equals(target.widget.buf_nrs.chat, vim.api.nvim_win_get_buf(fishmonger.win))
+  end)
+
+  it("brings up a session already in a tab rather than hosting it twice", function()
+    local open = new()
+    local source = new()
+
+    assert.is_true(host_replacement(open, source, false))
+
+    assert.equals(open.widget.buf_nrs.chat, vim.api.nvim_win_get_buf(fishmonger.win))
+    assert.equals(2, #vim.tbl_keys(fishmonger.slots))
+  end)
+
+  it("is not placed when every slot is taken", function()
+    for slot = 1, 9 do
+      fishmonger.show(slot)
+    end
+    local notify = vim.notify
+    vim.notify = function(msg, level, opts) end ---@diagnostic disable-line: duplicate-set-field, unused-local
+    local placed = host_replacement(resumed(), nil, false)
+    vim.notify = notify
+
+    assert.is_false(placed)
+  end)
+end)
+
 -- Terminal 1's agent chat, as a workspace opens or restores it.
 describe("agent_chat.start", function()
   local A = "5acea7d5-42e4-48ab-bae8-c06adaa57027"
