@@ -38,13 +38,15 @@ making any edits.
 INTENT files are intended to capture my (or the author's when reviewing)
 intention for a feature. It is a non-exhaustive spec for a feature and a
 definition of what is out of scope or deferred. Flag when an INTENT is out of
-date with the live design or implementation. Never modify an INTENT yourself.
+date with the live design or implementation. Update INTENT files with my words
+verbatim when possible, otherwise rephrase my answers to clarifying questions
+and follow ups only enough as is required to make sense in the INTENT.
 
-If I write an intro message describing my intention for a change you write it
-verbatim into a new intent file with the name `INTENT-description-of-change.md`.
-If you ask clarifying questions during the conversation write the questions and
-my verbatim answers into a matching `QUESTIONS` file. Don't commit the questions
-file and flag it for me to incorporate into the intent.
+If I write an message describing my intention for a change you write it verbatim
+into a new intent file with the name `INTENT-description-of-change.md`. If you
+ask clarifying questions during the conversation write the questions and my
+verbatim (or minimally reworded) answers into a matching `INTENT` file. Don't
+commit the `INTENT` file and flag it for me to review and commit.
 
 # Environment
 
@@ -118,6 +120,8 @@ comment or a conversation -- add a one-line entry here with a short why.
 - Diagrams in docs aren't mermaid; hand-drawn SVG or none.
 - Identity from names. Don't work out what a resource is for (e.g. the default
   slot) by matching its name: expose a role or kind field and read that.
+- Truisms as rationale ("the honcho deploys any tag it finds, so…"): too obvious
+  to parse. State the fact the reader needs.
 - Specs that name their consumers. A spec states what the service promises any
   client, not who calls it or why.
 
