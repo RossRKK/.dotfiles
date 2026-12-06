@@ -47,6 +47,9 @@ if vim.g.neovide then
   end)
   vim.g.loaded_clipboard_provider = nil
   vim.cmd.runtime("autoload/provider/clipboard.vim")
+elseif not require("util.clipboard").has_local() then
+  -- Only the terminal's clipboard (a container): nvim picks OSC 52 itself only with 'clipboard' empty.
+  vim.g.clipboard = require("util.clipboard").osc52_provider(require("vim.ui.clipboard.osc52").copy)
 end
 
 opt.updatetime = 250

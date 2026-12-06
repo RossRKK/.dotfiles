@@ -248,3 +248,101 @@ describe("clipboard.neovide_provider", function()
     assert.same({ { "neovide.set_clipboard", { "a", "b" }, "+" } }, requests)
   end)
 end)
+
+describe("clipboard.has_local", function()
+  local saved
+
+  before_each(function()
+    saved = { vim.env.DISPLAY, vim.env.WAYLAND_DISPLAY }
+  end)
+
+  after_each(function()
+    vim.env.DISPLAY, vim.env.WAYLAND_DISPLAY = saved[1], saved[2]
+  end)
+
+  it("finds a clipboard on an X11 display", function()
+    vim.env.DISPLAY, vim.env.WAYLAND_DISPLAY = ":0", nil
+    assert.is_true(clipboard.has_local())
+  end)
+
+  it("finds none without a display, as in a container", function()
+    if vim.fn.has("wsl") == 1 or vim.fn.has("mac") == 1 then
+      return pending("WSL and macOS always have a clipboard")
+    end
+    vim.env.DISPLAY, vim.env.WAYLAND_DISPLAY = nil, nil
+    assert.is_false(clipboard.has_local())
+  end)
+end)
+
+describe("clipboard.osc52_provider", function()
+  local sent
+
+  local function provider()
+    sent = {}
+    return clipboard.osc52_provider(function(register)
+      return function(lines)
+        sent[#sent + 1] = { register, lines }
+      end
+    end)
+  end
+
+  it("copies through the terminal", function()
+    provider().copy["+"]({ "a", "b" }, "v")
+    assert.same({ { "+", { "a", "b" } } }, sent)
+  end)
+
+  it("pastes the register's last copy without asking the terminal", function()
+    local osc52 = provider()
+    osc52.copy["+"]({ "plus" }, "V")
+    osc52.copy["*"]({ "star" }, "v")
+    assert.same({ { "plus" }, "V" }, osc52.paste["+"]())
+    assert.same({ { "star" }, "v" }, osc52.paste["*"]())
+  end)
+
+  -- Empty, so a put says E353.
+  it("pastes nothing before any copy", function()
+    assert.same({}, provider().paste["+"]())
+  end)
+end)
+
+describe("a terminal copying by OSC 52", function()
+  local copied, saved_clipboard
+
+  before_each(function()
+    copied = nil
+    saved_clipboard = vim.g.clipboard
+    vim.g.clipboard = {
+      name = "spec",
+      copy = {
+        ["+"] = function(lines)
+          copied = lines
+        end,
+        ["*"] = function() end,
+      },
+      paste = {
+        ["+"] = function()
+          return {}
+        end,
+        ["*"] = function()
+          return {}
+        end,
+      },
+    }
+    vim.g.loaded_clipboard_provider = nil
+    vim.cmd.runtime("autoload/provider/clipboard.vim")
+  end)
+
+  after_each(function()
+    vim.g.clipboard = saved_clipboard
+    vim.cmd("silent! bwipeout!")
+  end)
+
+  -- nvim does this itself; a shell in the dev container image relies on it reaching the OSC 52 provider.
+  it("puts what it copies on the clipboard", function()
+    vim.cmd.terminal([[printf '\033]52;c;aGVsbG8gZnJvbSBhIHBvZA==\033\\'; cat]])
+    vim.wait(5000, function()
+      return copied ~= nil
+    end)
+    assert.same({ "hello from a pod" }, copied)
+  end)
+end)

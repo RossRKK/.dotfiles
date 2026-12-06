@@ -86,6 +86,39 @@ function M.neovide_provider(request)
   }
 end
 
+--- Can nvim reach a clipboard on this machine (Windows, macOS, Wayland or X11), not just the
+--- terminal's? Not in a container, where only OSC 52 through the terminal gets out.
+--- @return boolean
+function M.has_local()
+  return M.source() ~= nil or (vim.env.DISPLAY or "") ~= ""
+end
+
+--- A g:clipboard that copies through the terminal by OSC 52 and pastes the last copy back:
+--- reading the terminal's clipboard needs a reply Ghostty prompts for on every put.
+--- @param send_copy fun(register: string): fun(lines: string[]) an OSC 52 writer for a register
+--- @return table
+function M.osc52_provider(send_copy)
+  local last = {}
+  local function copy(register)
+    local send = send_copy(register)
+    return function(lines, regtype)
+      last[register] = { lines, regtype }
+      send(lines)
+    end
+  end
+  local function paste(register)
+    return function()
+      return last[register] or {}
+    end
+  end
+  return {
+    name = "osc52",
+    copy = { ["+"] = copy("+"), ["*"] = copy("*") },
+    paste = { ["+"] = paste("+"), ["*"] = paste("*") },
+    cache_enabled = false,
+  }
+end
+
 -- Read through interop rather than WSLg's bridge, which offers images only as
 -- image/bmp and has segfaulted weston on image transfers.
 local READ_WINDOWS = table.concat({
