@@ -153,29 +153,8 @@ in
   programs.btop.enable = true;
   programs.claude-code = {
     enable = true;
-    # Mods via CLAUDE_CODE_PLUGIN_DIRS, not the module's `plugins`: those become
-    # --plugin-dir flags before the user's args, which `claude plugin test` refuses.
-    package = pkgs.symlinkJoin {
-      name = "claude-code";
-      paths = [ pkgs.claude-code ];
-      nativeBuildInputs = [ pkgs.makeWrapper ];
-      # Strings, not nix paths, so edits load without a switch.
-      postBuild = ''
-        wrapProgram $out/bin/claude --suffix CLAUDE_CODE_PLUGIN_DIRS : ${
-          lib.escapeShellArg (
-            lib.concatMapStringsSep ":" (name: "${dotfilesDir}/claude-plugins/${name}") [
-              "agent-status"
-              "line-end-marks"
-              "session-identity"
-              "subagent-progress"
-              "tour"
-              "triage-state"
-            ]
-          )
-        }
-      '';
-      inherit (pkgs.claude-code) meta;
-    };
+    # Strings, not nix paths, so mod edits load without a switch.
+    package = pkgs.callPackage ./claude-code.nix { pluginRoot = "${dotfilesDir}/claude-plugins"; };
   };
   programs.ripgrep.enable = true;
   programs.fd.enable = true;
