@@ -1,5 +1,4 @@
-# The free tools of the dev env: base.nix installs them, devcontainer.nix
-# publishes them, so nothing unfree belongs here.
+# The dev env's tools, installed by base.nix and baked into devcontainer.nix's image.
 pkgs: with pkgs; [
   # Plugins and the .config/nvim Lua built in (nvim-package.nix), so pulled
   # config changes reach nvim only on a switch.
@@ -26,6 +25,7 @@ pkgs: with pkgs; [
   jq # agent-status hook payloads, worktree-tab's session registry
   rust-petname # claude-plugins/session-identity names sessions with it
   openspec # spec-driven development for AI coding agents (openspec.dev)
+  terraform
   cmake
   openssl
 

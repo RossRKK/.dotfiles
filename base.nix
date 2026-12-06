@@ -222,7 +222,6 @@ in
     ++ [
       # agentic.nvim's Claude Code chat (plugins/agentic.lua), over ACP.
       (callPackage ./claude-agent-acp.nix { claude = config.programs.claude-code.finalPackage; })
-      terraform # unfree (BSL), so not in dev-tools.nix
     ]
     ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
       # nvim's clipboard provider on Wayland, and anything else's (terminals, scripts).

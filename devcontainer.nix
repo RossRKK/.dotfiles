@@ -1,14 +1,22 @@
-# The dev env as an OCI image for dev containers: nvim, the toolchains and
-# CLI tools, without the home-manager config files (those link to a checkout).
+# The dev env as an OCI image for dev containers: nvim, claude, the toolchains
+# and CLI tools, without the home-manager config files (those link to a checkout).
+# Private only: it carries unfree and non-redistributable packages.
 { pkgs }:
 let
   inherit (pkgs) lib;
+
+  # Mods from the store: the image has no checkout to load them from.
+  claude = pkgs.callPackage ./claude-code.nix { pluginRoot = ./claude-plugins; };
 
   tools = pkgs.buildEnv {
     name = "devenv-tools";
     paths =
       import ./dev-tools.nix pkgs
       ++ (with pkgs; [
+        claude
+        # agentic.nvim's Claude Code chat (plugins/agentic.lua), over ACP.
+        (callPackage ./claude-agent-acp.nix { inherit claude; })
+
         # What base.nix's programs.* modules install.
         fish
         git
