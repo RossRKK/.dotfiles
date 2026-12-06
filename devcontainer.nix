@@ -48,6 +48,13 @@ let
     mkdir -p $out/lib64
     ln -s ${pkgs.nix-ld}/libexec/nix-ld $out/lib64/$(basename ${pkgs.stdenv.cc.bintools.dynamicLinker})
   '';
+
+  # Non-root with a numeric UID, as Pod Security "restricted" requires.
+  user = {
+    name = "dev";
+    uid = 1000;
+    home = "/home/dev";
+  };
 in
 pkgs.dockerTools.buildLayeredImage {
   name = "devenv";
@@ -57,16 +64,26 @@ pkgs.dockerTools.buildLayeredImage {
     pkgs.dockerTools.binSh
     pkgs.dockerTools.usrBinEnv
     pkgs.dockerTools.caCertificates
-    pkgs.dockerTools.fakeNss
+    (pkgs.dockerTools.fakeNss.override {
+      extraPasswdLines = [
+        "${user.name}:x:${toString user.uid}:${toString user.uid}::${user.home}:/bin/fish"
+      ];
+      extraGroupLines = [ "${user.name}:x:${toString user.uid}:" ];
+    })
   ];
-  extraCommands = "mkdir -p -m 1777 tmp && mkdir -p root workspace";
+  fakeRootCommands = ''
+    mkdir -p -m 1777 tmp
+    mkdir -p .${user.home} workspace
+    chown ${toString user.uid}:${toString user.uid} .${user.home} workspace
+  '';
   config = {
+    User = "${toString user.uid}:${toString user.uid}";
     Cmd = [ "fish" ];
     WorkingDir = "/workspace";
     Env = [
       "PATH=/bin"
-      "HOME=/root"
-      "USER=root"
+      "HOME=${user.home}"
+      "USER=${user.name}"
       "LANG=C.UTF-8"
       "EDITOR=nvim"
       "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"

@@ -10,7 +10,11 @@ SMOKE_TESTS = [
     ["nvim", "--headless", "+if v:errmsg != '' | cquit | endif", "+qall"],
     ["git", "--version"],
     ["fish", "--command", "exit"],
+    ["touch", "/home/dev/.probe", "/workspace/.probe"],
 ]
+
+# As Pod Security "restricted" runs it: no capabilities, no privilege escalation.
+RESTRICTED = ["--cap-drop", "ALL", "--security-opt", "no-new-privileges"]
 
 
 def main() -> None:
@@ -46,7 +50,7 @@ def load_image(archive: str) -> str:
 
 def smoke_test(image: str) -> None:
     for command in SMOKE_TESTS:
-        run(["docker", "run", "--rm", image, *command])
+        run(["docker", "run", "--rm", *RESTRICTED, image, *command])
 
 
 def push(image: str, reference: str) -> None:
