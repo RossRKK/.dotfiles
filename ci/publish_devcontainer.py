@@ -1,4 +1,4 @@
-"""Build the dev container image, check its tools run, and push it under each tag given."""
+"""Build the dev container image, check its tools run, and push it to each reference given."""
 
 import argparse
 import subprocess
@@ -17,18 +17,19 @@ def main() -> None:
     args = parse_args()
     image = load_image(build_image())
     smoke_test(image)
-    for tag in args.tag:
-        push(image, f"{args.repository}:{tag}")
+    for reference in args.push:
+        push(image, reference)
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repository", default="ghcr.io/rossrkk/devenv")
     parser.add_argument(
-        "--tag",
+        "--push",
         action="append",
         default=[],
-        help="push under this tag (repeatable); none builds and tests only",
+        metavar="REFERENCE",
+        help="push to this image reference, e.g. registry.example/devenv:latest"
+        " (repeatable); none builds and tests only",
     )
     return parser.parse_args()
 

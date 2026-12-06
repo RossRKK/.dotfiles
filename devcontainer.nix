@@ -50,7 +50,7 @@ let
   '';
 in
 pkgs.dockerTools.buildLayeredImage {
-  name = "ghcr.io/rossrkk/devenv";
+  name = "devenv";
   contents = [
     tools
     fhsLoader

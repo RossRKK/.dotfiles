@@ -227,18 +227,16 @@ installer command from step 2, which is idempotent.
 
 ## Dev container
 
-`ghcr.io/rossrkk/devenv` (x86_64-linux) carries nvim, the toolchains and CLI
-tools of `dev-tools.nix` (`devcontainer.nix`), but not the home-manager config
-files. Every push to `main` rebuilds it, smoke-tests it and pushes `latest`
-and the commit SHA (`.github/workflows/devcontainer.yml`). Use it from a
-project's `.devcontainer/devcontainer.json`:
+`.#devcontainer` (x86_64-linux) is an OCI image of nvim and the toolchains and
+CLI tools of `dev-tools.nix` (`devcontainer.nix`), without the home-manager
+config files. Build it, smoke-test it in docker and push it to any registry:
 
-```json
-{ "image": "ghcr.io/rossrkk/devenv:latest" }
+```bash
+python3 ci/publish_devcontainer.py --push <registry>/devenv:latest
 ```
 
-Build and test it locally without pushing with
-`python3 ci/publish_devcontainer.py`.
+Without `--push` it only builds and tests. Use it from a project's
+`.devcontainer/devcontainer.json` as `{ "image": "<registry>/devenv:latest" }`.
 
 ## Updating packages
 
