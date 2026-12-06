@@ -117,6 +117,7 @@
     in {
       packages.x86_64-linux.nvim = (pkgsLinux "x86_64-linux").nvim;
       packages.aarch64-darwin.nvim = (pkgsDarwin "aarch64-darwin").nvim;
+      packages.x86_64-linux.devcontainer = import ./devcontainer.nix { pkgs = pkgsLinux "x86_64-linux"; };
 
       # Symbols agents print (Claude Code's checklists, ↵ line ends, timers) that
       # Neovide's font.normal chain must draw without falling back to colour emoji.

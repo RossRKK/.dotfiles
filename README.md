@@ -225,6 +225,21 @@ The store lives on `/home` and survives, but anything the installer put under
 see above) but `/nix` is empty, the bind mount didn't come back — re-run the
 installer command from step 2, which is idempotent.
 
+## Dev container
+
+`ghcr.io/rossrkk/devenv` (x86_64-linux) carries nvim, the toolchains and CLI
+tools of `dev-tools.nix` (`devcontainer.nix`), but not the home-manager config
+files. Every push to `main` rebuilds it, smoke-tests it and pushes `latest`
+and the commit SHA (`.github/workflows/devcontainer.yml`). Use it from a
+project's `.devcontainer/devcontainer.json`:
+
+```json
+{ "image": "ghcr.io/rossrkk/devenv:latest" }
+```
+
+Build and test it locally without pushing with
+`python3 ci/publish_devcontainer.py`.
+
 ## Updating packages
 
 Update all flake inputs to pull in newer package versions, then apply:
