@@ -2,7 +2,17 @@ import json
 
 import pytest
 
-from agent_voice.daemon import Daemon, Echo, Frame, Purpose, Spoken, Transcribed, Transcription, TranscriptionFailed
+from agent_voice.daemon import (
+    Daemon,
+    Echo,
+    Frame,
+    MicrophoneEnded,
+    Purpose,
+    Spoken,
+    Transcribed,
+    Transcription,
+    TranscriptionFailed,
+)
 from agent_voice.protocol import Hush, Listen, Speak, Stop
 from agent_voice.segmenter import FRAME_BYTES, FRAME_SECONDS, Segmenter, Settings
 
@@ -249,3 +259,22 @@ def test_with_echo_cancelled_speech_going_on_when_it_finishes_is_kept(cancelling
     cancelling.daemon.handle(Spoken(1))
     cancelling.frames(1, SILENT, SILENT)
     assert len(cancelling.jobs) == 1
+
+
+def test_a_microphone_that_ends_on_its_own_stops_listening_and_says_why(harness):
+    harness.daemon.handle(Listen(""))
+    harness.daemon.handle(MicrophoneEnded(1, "its recorder exited 1: gone"))
+    assert [e for e in harness.events if e["type"] == "stopped_listening"] == [
+        {"type": "stopped_listening", "reason": "its recorder exited 1: gone"}
+    ]
+    assert harness.states()[-1] == "idle"
+
+    harness.daemon.handle(Listen(""))
+    assert harness.opened == [1, 2]
+
+
+def test_the_end_of_a_microphone_it_closed_is_not_news(harness):
+    harness.daemon.handle(Listen(""))
+    harness.daemon.handle(Stop())
+    harness.daemon.handle(MicrophoneEnded(1, "its recorder exited -9: "))
+    assert [e for e in harness.events if e["type"] == "stopped_listening"] == []

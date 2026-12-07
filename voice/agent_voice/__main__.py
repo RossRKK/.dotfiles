@@ -18,6 +18,7 @@ from .daemon import (
     Echo,
     Frame,
     Input,
+    MicrophoneEnded,
     Spoken,
     StartTranscription,
     Transcribed,
@@ -123,6 +124,8 @@ def _microphone_opener(command: list[str], inbox: "queue.Queue[Input | None]") -
         def record() -> None:
             for frame in microphone.frames():
                 inbox.put(Frame(session, frame))
+            # After a close too; the daemon drops it then, as the session is over.
+            inbox.put(MicrophoneEnded(session, microphone.why_ended()))
 
         threading.Thread(target=record, daemon=True).start()
         return microphone.close

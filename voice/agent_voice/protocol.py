@@ -77,3 +77,8 @@ def utterance_event(text: str) -> str:
 
 def error_event(message: str) -> str:
     return json.dumps({"type": "error", "message": message})
+
+
+def stopped_listening_event(reason: str) -> str:
+    """The microphone went without being asked to stop: the editor is no longer heard."""
+    return json.dumps({"type": "stopped_listening", "reason": reason})

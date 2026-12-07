@@ -17,6 +17,7 @@ from .protocol import (
     error_event,
     partial_event,
     state_event,
+    stopped_listening_event,
     utterance_event,
 )
 from .segmenter import FRAME_SECONDS, Noise, Segmenter, SpeechStarted, Utterance
@@ -71,13 +72,21 @@ class TranscriptionFailed:
 
 
 @dataclass(frozen=True)
+class MicrophoneEnded:
+    """The recorder for `session` stopped on its own, for `reason`."""
+
+    session: int
+    reason: str
+
+
+@dataclass(frozen=True)
 class Spoken:
     """The speaker has played, or been hushed in, all it was given for `turn`."""
 
     turn: int
 
 
-Input = Command | Frame | Transcribed | TranscriptionFailed | Spoken
+Input = Command | Frame | MicrophoneEnded | Transcribed | TranscriptionFailed | Spoken
 
 # Starts the microphone for a session, its frames arriving as `Frame` inputs; returns what closes it.
 OpenMicrophone = Callable[[int], Callable[[], None]]
@@ -148,6 +157,8 @@ class Daemon:
                 self._emit(state_event(self._state()))
             case Frame(session, audio) if self._current(session) and self._hearing_allowed():
                 self._frame(audio)
+            case MicrophoneEnded(session, reason) if self._current(session):
+                self._microphone_ended(reason)
             case Transcribed(job, text) if self._current(job.session):
                 self._transcribed(job, text)
             case TranscriptionFailed(job, message) if self._current(job.session):
@@ -194,6 +205,13 @@ class Daemon:
             self._listening.close_microphone()
             log.info("stopped, session %d", self._listening.session)
             self._listening = None
+        self._emit(state_event(self._state()))
+
+    def _microphone_ended(self, reason: str) -> None:
+        assert self._listening is not None
+        log.warning("microphone ended, session %d: %s", self._listening.session, reason)
+        self._listening = None
+        self._emit(stopped_listening_event(reason))
         self._emit(state_event(self._state()))
 
     def _frame(self, audio: bytes) -> None:
