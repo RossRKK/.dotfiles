@@ -4,7 +4,9 @@ none are waiting, on a thread of their own so the microphone is never held up.""
 import logging
 import queue
 import subprocess
+import tempfile
 import threading
+import typing
 from collections.abc import Callable, Iterator
 
 log = logging.getLogger(__name__)
@@ -48,10 +50,15 @@ class Speaker:
                 if turn != self._turn:
                     carried = None
                     continue
-                self._playing = subprocess.Popen(self._player, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
-            carried = self._play_turn(turn, text, self._playing)
+                # A file, not a pipe, so a chatty player can't block on a full stderr.
+                errors = tempfile.TemporaryFile()
+                self._playing = subprocess.Popen(self._player, stdin=subprocess.PIPE, stderr=errors)
+            with errors:
+                carried = self._play_turn(turn, text, self._playing, errors)
 
-    def _play_turn(self, turn: int, text: str, player: subprocess.Popen[bytes]) -> tuple[int, str] | None:
+    def _play_turn(
+        self, turn: int, text: str, player: subprocess.Popen[bytes], errors: typing.BinaryIO
+    ) -> tuple[int, str] | None:
         """Play `turn` from `text` on until nothing of it is waiting; returns a later turn's sentence it took."""
         assert player.stdin is not None
         carried = None
@@ -71,8 +78,14 @@ class Speaker:
                     break
             player.stdin.close()
         except BrokenPipeError:
-            log.info("player hushed mid-sentence")
+            # The player went: why is told below, from its exit.
+            pass
         player.wait()
+        if turn != self._turn:
+            log.info("player hushed mid-sentence")
+        elif player.returncode != 0:
+            errors.seek(0)
+            log.warning("player exited %d: %s", player.returncode, errors.read().decode(errors="replace").strip())
         with self._lock:
             self._playing = None
         self._on_finished(turn)

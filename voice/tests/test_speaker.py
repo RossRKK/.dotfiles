@@ -82,3 +82,16 @@ def test_hush_stops_the_turn_and_drops_what_waits(tmp_path):
     finished.wait()
     assert second == first + 1
     assert finished.turns == [first, second]
+
+
+def test_a_player_that_fails_is_reported_with_its_error(tmp_path, caplog):
+    finished = Finished()
+    failing = [sys.executable, "-c", "import sys; sys.stderr.write('format not recognised'); sys.exit(1)"]
+
+    speaker = Speaker(lambda text: iter([text.encode()] * 1000), failing, finished)
+    turn = speaker.say("unheard")
+    finished.wait()
+
+    assert finished.turns == [turn]
+    assert "player exited 1: format not recognised" in caplog.text
+    assert "hushed" not in caplog.text
