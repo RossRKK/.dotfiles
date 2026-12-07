@@ -50,7 +50,7 @@ local vocabulary = function()
   return ""
 end
 
-local receive, dictate, render, ensure_daemon, stop_listening, stop_reading, show_heard, hints, heeded -- defined below their callers
+local receive, dictate, render, ensure_daemon, stop_listening, stop_reading, show_heard, hints, heeded, speak -- defined below their callers
 
 local heard_ns = vim.api.nvim_create_namespace("voice_heard")
 
@@ -114,7 +114,7 @@ end
 function M.reply(key, text)
   if reading_aloud == key and daemon then
     for _, sentence in ipairs(narration:push(text)) do
-      daemon.send({ type = "speak", text = sentence })
+      speak(sentence)
     end
   end
 end
@@ -124,7 +124,7 @@ end
 function M.reply_ended(key)
   if reading_aloud == key and daemon then
     for _, sentence in ipairs(narration:finish()) do
-      daemon.send({ type = "speak", text = sentence })
+      speak(sentence)
     end
   end
 end
@@ -134,7 +134,7 @@ end
 ---@param action string
 function M.permission_asked(key, action)
   if reading_aloud == key and daemon then
-    daemon.send({ type = "speak", text = "It needs your permission: " .. action })
+    speak("It needs your permission: " .. action)
   end
 end
 
@@ -196,6 +196,13 @@ function stop_reading()
   end
   narration = require("util.narration").new()
   render(was)
+end
+
+--- Have the daemon say `text`, respelled as it should sound.
+---@param text string
+function speak(text)
+  assert(daemon)
+  daemon.send({ type = "speak", text = require("util.pronunciation").respell(text) })
 end
 
 --- The spelling hints for the transcriber: the trigger word first when it is listened for.

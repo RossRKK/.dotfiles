@@ -180,6 +180,13 @@ describe("voice mode", function()
     assert.same({ "Done.", "The tests pass" }, spoken())
   end)
 
+  it("says words Piper would get wrong as they should sound", function()
+    voice.toggle_reading(1)
+    voice.reply(1, "Bumped nixpkgs. ")
+
+    assert.same({ "Bumped nix packages." }, spoken())
+  end)
+
   it("says a permission request in its chat briefly", function()
     voice.toggle_reading(1)
     voice.permission_asked(1, "Bash: make test")
