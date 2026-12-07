@@ -17,15 +17,15 @@
 }:
 
 let
-  # A British voice.
-  voice = linkFarm "piper-en_GB-cori-high" {
-    "en_GB-cori-high.onnx" = fetchurl {
-      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/cori/high/en_GB-cori-high.onnx";
-      hash = "sha256-RwtN1jTJj4pIUNdib/w9/JB3Riju72YFpt2PiPMKWQM=";
+  # A Scottish voice.
+  voice = linkFarm "piper-en_GB-alan-medium" {
+    "en_GB-alan-medium.onnx" = fetchurl {
+      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/medium/en_GB-alan-medium.onnx";
+      hash = "sha256-FJmE/wrttT2dWgBR9c5dBTK8pSN9eo8W7GJNTZiQTdE=";
     };
-    "en_GB-cori-high.onnx.json" = fetchurl {
-      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/cori/high/en_GB-cori-high.onnx.json";
-      hash = "sha256-nn+1tWcWEsIvPIHL5Gwa6HsDGkYyvLUJ5Jna1vHirew=";
+    "en_GB-alan-medium.onnx.json" = fetchurl {
+      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/medium/en_GB-alan-medium.onnx.json";
+      hash = "sha256-cDHmmnjFNBAj3pkWZBV3BKvFwuHoBozfDpHHM4/P5oU=";
     };
   };
   model = fetchurl {
@@ -70,7 +70,7 @@ python3Packages.buildPythonApplication {
           "--record"
           record
           "--voice"
-          "${voice}/en_GB-cori-high.onnx"
+          "${voice}/en_GB-alan-medium.onnx"
           "--play"
           play
           "--echo"
