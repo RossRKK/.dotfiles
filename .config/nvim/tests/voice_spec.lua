@@ -1,0 +1,158 @@
+-- config.voice: voice mode drives an agent chat's prompt from agent-voice's events.
+-- The daemon is faked, recording the commands sent to it; agentic's registry too.
+
+local assert = require("luassert")
+
+local voice, sent, events, started, exited, submitted, rendered, sessions
+
+local function fake_session(key)
+  local input = vim.api.nvim_create_buf(false, true)
+  return {
+    session_key = key,
+    widget = {
+      buf_nrs = { input = input },
+      -- As agentic's: takes the prompt and empties it, unless the agent is busy.
+      _submit_input = function()
+        local prompt = table.concat(vim.api.nvim_buf_get_lines(input, 0, -1, false), "\n")
+        submitted[#submitted + 1] = { key = key, prompt = prompt }
+        if not sessions[key].busy then
+          vim.api.nvim_buf_set_lines(input, 0, -1, false, {})
+        end
+      end,
+      render_header = function(_, name)
+        rendered[#rendered + 1] = { key = key, window = name }
+      end,
+    },
+  }
+end
+
+local function fresh(daemon_available)
+  sent, started, submitted, rendered = {}, 0, {}, {}
+  sessions = { [1] = fake_session(1), [2] = fake_session(2) }
+  package.loaded["agentic.session_registry"] = {
+    get = function(key)
+      return sessions[key]
+    end,
+  }
+  package.loaded["config.voice"] = nil
+  voice = require("config.voice")
+  voice.setup({
+    start_daemon = function(on_event, on_exit)
+      started = started + 1
+      events, exited = on_event, on_exit
+      return daemon_available ~= false and {
+        send = function(command)
+          sent[#sent + 1] = command
+        end,
+      } or nil
+    end,
+  })
+end
+
+local function prompt(key)
+  return table.concat(vim.api.nvim_buf_get_lines(sessions[key].widget.buf_nrs.input, 0, -1, false), "\n")
+end
+
+describe("voice mode", function()
+  before_each(fresh)
+  after_each(function()
+    package.loaded["agentic.session_registry"] = nil
+  end)
+
+  it("starts the daemon once and listens for the chat it is switched on in", function()
+    voice.toggle(1)
+    events({ type = "state", state = "listening" })
+
+    assert.equals(1, started)
+    assert.same({ { type = "listen", vocabulary = "" } }, sent)
+    assert.equals("voice: listening", voice.label(1))
+    assert.is_nil(voice.label(2))
+  end)
+
+  it("switched on again in the same chat, stops listening", function()
+    voice.toggle(1)
+    voice.toggle(1)
+
+    assert.same({ type = "stop" }, sent[2])
+    assert.is_nil(voice.label(1))
+    assert.equals(1, started)
+  end)
+
+  it("moves to another chat, redrawing both prompts' titles", function()
+    voice.toggle(1)
+    rendered = {}
+    voice.toggle(2)
+
+    assert.is_nil(voice.label(1))
+    assert.equals("voice: loading", voice.label(2))
+    assert.same({ { key = 1, window = "input" }, { key = 2, window = "input" } }, rendered)
+  end)
+
+  it("redraws the chat's prompt title as the daemon's state changes", function()
+    voice.toggle(1)
+    rendered = {}
+    events({ type = "state", state = "hearing" })
+
+    assert.equals("voice: hearing", voice.label(1))
+    assert.same({ { key = 1, window = "input" } }, rendered)
+  end)
+
+  it("sends each utterance as the chat's prompt", function()
+    voice.toggle(1)
+    events({ type = "utterance", text = "run the tests" })
+
+    assert.same({ { key = 1, prompt = "run the tests" } }, submitted)
+    assert.equals("", prompt(1))
+  end)
+
+  it("adds an utterance after what was typed, and it stays while the agent is busy", function()
+    sessions[1].busy = true
+    vim.api.nvim_buf_set_lines(sessions[1].widget.buf_nrs.input, 0, -1, false, { "in config/voice.lua," })
+    voice.toggle(1)
+    events({ type = "utterance", text = "rename receive" })
+    events({ type = "utterance", text = "to handle" })
+
+    assert.equals("in config/voice.lua, rename receive to handle", prompt(1))
+  end)
+
+  it("drops an utterance that arrives once it is off", function()
+    voice.toggle(1)
+    voice.toggle(1)
+    events({ type = "utterance", text = "too late" })
+
+    assert.same({}, submitted)
+  end)
+
+  it("stops when the chat it is on for ends, not another", function()
+    voice.toggle(1)
+    voice.forget(2)
+    assert.equals(1, #sent)
+
+    voice.forget(1)
+    assert.same({ type = "stop" }, sent[2])
+    assert.is_nil(voice.label(1))
+  end)
+
+  it("is off, and starts the daemon afresh next time, when the daemon exits", function()
+    voice.toggle(1)
+    exited()
+
+    assert.is_nil(voice.label(1))
+    voice.toggle(1)
+    assert.equals(2, started)
+  end)
+
+  it("says so when the machine has no daemon", function()
+    fresh(false)
+    local notified
+    local notify = vim.notify
+    vim.notify = function(msg, level, opts) ---@diagnostic disable-line: duplicate-set-field, unused-local
+      notified = msg
+    end
+    voice.toggle(1)
+    vim.notify = notify
+
+    assert.matches("agent%-voice", notified)
+    assert.is_nil(voice.label(1))
+  end)
+end)

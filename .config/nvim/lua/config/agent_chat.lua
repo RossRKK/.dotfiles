@@ -206,6 +206,13 @@ function adopt(session, place)
     end, { buffer = session.widget.buf_nrs.input, desc = "Agent prompt: put text, or attach an image or file" })
   end
 
+  -- Ctrl+Space switches voice mode for this chat; terminals without the kitty protocol send it as Ctrl+@.
+  for _, lhs in ipairs({ "<C-Space>", "<C-@>" }) do
+    vim.keymap.set({ "n", "i" }, lhs, function()
+      require("config.voice").toggle(key)
+    end, { buffer = session.widget.buf_nrs.input, desc = "Agent prompt: voice mode on or off" })
+  end
+
   pass_ctrl_keys(session.widget.buf_nrs.input)
 
   -- Ctrl+C stops what this chat has running, as in Claude Code: its reply, then the sub-agents left running.
@@ -222,6 +229,7 @@ function adopt(session, place)
     buffer = buf,
     once = true,
     callback = function()
+      require("config.voice").forget(key)
       local live = registry.get(key)
       if live and live.session_id then
         live.agent:cancel_session(live.session_id)
@@ -404,7 +412,7 @@ function M.agent_name(session_id)
   return record and claude_session.name(options.claude_sessions, record.agent_pid)
 end
 
---- The prompt's title: the agent's name, so its identity sits by the prompt, then agentic's context and suffix.
+--- The prompt's title: the agent's name, so its identity sits by the prompt, voice mode's state, then agentic's context and suffix.
 ---@param parts agentic.ui.ChatWidget.HeaderParts
 ---@param session_state agentic.acp.SessionState?
 ---@return string
@@ -414,7 +422,14 @@ function M.input_header(parts, session_state)
   end)
   local pieces = {}
   -- "Prompt" rather than agentic's title, which leads with an icon glyph.
-  for _, piece in ipairs({ session and M.agent_name(session.session_id) or false, "Prompt", parts.context or false, parts.suffix or false }) do
+  local voice = session and require("config.voice").label(session.session_key)
+  for _, piece in ipairs({
+    session and M.agent_name(session.session_id) or false,
+    "Prompt",
+    voice or false,
+    parts.context or false,
+    parts.suffix or false,
+  }) do
     if piece then
       pieces[#pieces + 1] = piece
     end

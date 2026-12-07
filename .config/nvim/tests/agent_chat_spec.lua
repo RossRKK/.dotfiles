@@ -9,6 +9,7 @@ require("tests.helpers.plugins").add("tokyonight.nvim")
 
 local agent_chat, fishmonger
 local created, shown, hidden, destroyed, rendered, stopped, cancelled
+local voice_toggled, voice_forgotten, voice_label
 
 --- A fake agentic session whose chat buffer has agentic's filetype, its prompt
 --- opened under the chat on show as agentic's is.
@@ -129,6 +130,18 @@ local function fresh()
   fishmonger.setup_exit()
   package.loaded["agentic.session_registry"] = fake_registry()
   package.loaded["agentic"] = fake_agentic()
+  voice_toggled, voice_forgotten, voice_label = {}, {}, nil
+  package.loaded["config.voice"] = {
+    toggle = function(key)
+      voice_toggled[#voice_toggled + 1] = key
+    end,
+    forget = function(key)
+      voice_forgotten[#voice_forgotten + 1] = key
+    end,
+    label = function()
+      return voice_label
+    end,
+  }
   package.loaded["config.agent_chat"] = nil
   agent_chat = require("config.agent_chat")
 end
@@ -138,6 +151,7 @@ local function unfake()
   package.loaded["agentic.session_registry"] = nil
   package.loaded["agentic"] = nil
   package.loaded["fishmonger"] = nil
+  package.loaded["config.voice"] = nil
 end
 
 describe("agent_chat.new", function()
@@ -372,6 +386,35 @@ describe("agent_chat.new", function()
       )
       assert.equals("Prompt", agent_chat.input_header({ title = "󰦨 Prompt" }, {}))
     end)
+
+    it("titles its prompt with voice mode's state while it is on there", function()
+      new()
+      report("acp-1", "calm-otter")
+      local session = created[1].session
+      voice_label = "voice: listening"
+
+      assert.equals(
+        "calm-otter | Prompt | voice: listening | submit: <CR>",
+        agent_chat.input_header({ title = "󰦨 Prompt", suffix = "submit: <CR>" }, session.session_state)
+      )
+    end)
+  end)
+
+  it("switches voice mode for its own chat on Ctrl+Space in its prompt, in either mode", function()
+    new()
+    new()
+    vim.api.nvim_set_current_win(created[2].session.widget.win_nrs.input)
+
+    vim.api.nvim_feedkeys(vim.keycode("i<C-Space><Esc><C-@>"), "x", false)
+
+    assert.same({ 2, 2 }, voice_toggled)
+  end)
+
+  it("ends voice mode with the chat when its tab is killed", function()
+    new()
+    fishmonger.kill()
+
+    assert.same({ 1 }, voice_forgotten)
   end)
 
   -- <leader>ya's path:line goes to the prompt, not the chat, typed on from its end.
