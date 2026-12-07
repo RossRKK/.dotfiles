@@ -1,0 +1,22 @@
+import pytest
+
+from agent_voice.protocol import Listen, ProtocolError, Stop, parse_command
+
+
+@pytest.mark.parametrize(
+    ("line", "command"),
+    [
+        ('{"type": "listen", "vocabulary": "fishmonger"}', Listen("fishmonger")),
+        ('{"type": "stop"}\n', Stop()),
+    ],
+)
+def test_commands_parse(line, command):
+    assert parse_command(line) == command
+
+
+@pytest.mark.parametrize(
+    "line", ["not json", '{"type": "dance"}', '{"type": "listen"}', '{"type": "listen", "vocabulary": 3}', "[]"]
+)
+def test_anything_else_is_a_protocol_error(line):
+    with pytest.raises(ProtocolError):
+        parse_command(line)

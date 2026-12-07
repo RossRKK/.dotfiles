@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-voice"
+version = "0.1.0"
+description = "Offline voice mode for an editor's agent chat"
+requires-python = ">=3.12"
+dependencies = ["pysilero-vad"]
+
+[project.scripts]
+agent-voice = "agent_voice.__main__:main"
+
+[tool.setuptools]
+packages = ["agent_voice"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.basedpyright]
+typeCheckingMode = "standard"
