@@ -1,5 +1,5 @@
 -- The prose of a streaming markdown reply, sentence by sentence, for reading aloud: code
--- (blocks and inline), git SHAs and tables left out, markdown's marks taken off, each
+-- blocks, git SHAs and tables left out, markdown's marks taken off, each
 -- sentence as soon as it ends.
 
 local M = {}
@@ -115,7 +115,6 @@ function clean(text)
       :gsub("^%s*%d+[.)]%s+", "")
       :gsub("!?%[([^%]]*)%]%b()", "%1")
       :gsub("https?://%S*[%w/]", "a link")
-      :gsub("(`+).-%1", "")
       :gsub("%f[%w]%x+%f[%W]", without_sha)
       :gsub("%(%s*%)", "")
       :gsub("[*_`]+", "")

@@ -35,15 +35,15 @@ describe("narration", function()
 
   it("takes off markdown's marks and reads links by their text", function()
     assert.same(
-      { "Done", "Renamed receive in.", "See the docs for a link." },
+      { "Done", "Renamed receive in voice.lua.", "See the docs for a link." },
       said({ "## Done\n", "- Renamed **receive** in `voice.lua`.\n", "See [the docs](https://example.com) for https://x.y/z.\n" })
     )
   end)
 
-  it("leaves out inline code, however it streams in, and a sentence end inside it", function()
+  it("reads inline code without its backticks, a sentence end inside it not one", function()
     assert.same(
-      { "Run it, then push.", "Done." },
-      said({ "Run `make test", ". Then` it, then push`git push`. ", "Done." })
+      { "Run make test. Then it, then push with git push.", "Done." },
+      said({ "Run `make test", ". Then` it, then push with `git push`. ", "Done." })
     )
   end)
 
