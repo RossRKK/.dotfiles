@@ -5,10 +5,13 @@ import enum
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Protocol
 
 from .protocol import (
     Command,
+    Hush,
     Listen,
+    Speak,
     State,
     Stop,
     error_event,
@@ -58,13 +61,28 @@ class TranscriptionFailed:
     message: str
 
 
-Input = Command | Frame | Transcribed | TranscriptionFailed
+@dataclass(frozen=True)
+class Spoken:
+    """The speaker has played, or been hushed in, all it was given for `turn`."""
+
+    turn: int
+
+
+Input = Command | Frame | Transcribed | TranscriptionFailed | Spoken
 
 # Starts the microphone for a session, its frames arriving as `Frame` inputs; returns what closes it.
 OpenMicrophone = Callable[[int], Callable[[], None]]
 # Starts a transcription, its text arriving as a `Transcribed` input.
 StartTranscription = Callable[[Transcription], None]
 SpeechProbability = Callable[[bytes], float]
+
+
+class Voice(Protocol):
+    def say(self, text: str) -> int:
+        """Queue `text` to be said; returns its turn, whose end arrives as a `Spoken` input."""
+        ...
+
+    def hush(self) -> None: ...
 
 
 @dataclass
@@ -84,6 +102,7 @@ class Daemon:
         segmenter: Segmenter,
         open_microphone: OpenMicrophone,
         start_transcription: StartTranscription,
+        voice: Voice,
         emit: Callable[[str], None],
         partial_every_seconds: float = PARTIAL_EVERY_SECONDS,
     ) -> None:
@@ -91,6 +110,9 @@ class Daemon:
         self._segmenter = segmenter
         self._open_microphone = open_microphone
         self._start_transcription = start_transcription
+        self._voice = voice
+        # The turn being said aloud, while the microphone is muted so it doesn't hear it.
+        self._speaking: int | None = None
         self._emit = emit
         self._partial_every_frames = max(1, round(partial_every_seconds / FRAME_SECONDS))
         self._sessions = 0
@@ -101,13 +123,43 @@ class Daemon:
             case Listen(vocabulary):
                 self._listen(vocabulary)
             case Stop():
+                self._hush()
                 self._stop()
-            case Frame(session, audio) if self._current(session):
+            case Speak(text):
+                self._speak(text)
+            case Hush():
+                self._hush()
+                self._emit(state_event(self._state()))
+            case Spoken(turn) if turn == self._speaking:
+                self._speaking = None
+                # What the microphone caught was the speakers.
+                self._segmenter.reset()
+                self._emit(state_event(self._state()))
+            case Frame(session, audio) if self._current(session) and self._speaking is None:
                 self._frame(audio)
             case Transcribed(job, text) if self._current(job.session):
                 self._transcribed(job, text)
             case TranscriptionFailed(job, message) if self._current(job.session):
                 self._failed(job, message)
+
+    def _speak(self, text: str) -> None:
+        turn = self._voice.say(text)
+        if turn != self._speaking:
+            self._speaking = turn
+            self._emit(state_event(State.SPEAKING))
+
+    def _hush(self) -> None:
+        if self._speaking is not None:
+            self._voice.hush()
+            self._speaking = None
+            self._segmenter.reset()
+
+    def _state(self) -> State:
+        if self._speaking is not None:
+            return State.SPEAKING
+        if self._listening is None:
+            return State.IDLE
+        return State.HEARING if self._segmenter.speaking else State.LISTENING
 
     def _current(self, session: int) -> bool:
         # Frames and transcripts still in flight from a microphone since closed are dropped.
@@ -169,7 +221,7 @@ class Daemon:
             case Purpose.FINAL:
                 if text:
                     self._emit(utterance_event(text))
-                self._emit(state_event(State.HEARING if self._segmenter.speaking else State.LISTENING))
+                self._emit(state_event(self._state()))
 
     def _failed(self, job: Transcription, message: str) -> None:
         listening = self._listening
@@ -180,4 +232,4 @@ class Daemon:
                 log.warning("partial transcription failed: %s", message)
             case Purpose.FINAL:
                 self._emit(error_event(f"transcription failed: {message}"))
-                self._emit(state_event(State.HEARING if self._segmenter.speaking else State.LISTENING))
+                self._emit(state_event(self._state()))

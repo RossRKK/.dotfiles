@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from agent_voice.daemon import Daemon, Frame, Purpose, Transcribed, Transcription, TranscriptionFailed
-from agent_voice.protocol import Listen, Stop
+from agent_voice.daemon import Daemon, Frame, Purpose, Spoken, Transcribed, Transcription, TranscriptionFailed
+from agent_voice.protocol import Hush, Listen, Speak, Stop
 from agent_voice.segmenter import FRAME_BYTES, FRAME_SECONDS, Segmenter, Settings
 
 SETTINGS = Settings(threshold=0.5, end_silence_seconds=0.064, min_speech_seconds=0.032, pre_roll_seconds=0.032)
@@ -12,17 +12,34 @@ SILENT = b"\x00" * FRAME_BYTES
 PARTIAL_EVERY_FRAMES = 3
 
 
+class FakeVoice:
+    def __init__(self) -> None:
+        self.said: list[str] = []
+        self.turn = 0
+        self.hushed = 0
+
+    def say(self, text: str) -> int:
+        self.said.append(text)
+        return self.turn
+
+    def hush(self) -> None:
+        self.hushed += 1
+        self.turn += 1
+
+
 class Harness:
     def __init__(self) -> None:
         self.events: list[dict] = []
         self.opened: list[int] = []
         self.closed: list[int] = []
         self.jobs: list[Transcription] = []
+        self.voice = FakeVoice()
         self.daemon = Daemon(
             speech_probability=lambda audio: 1.0 if audio == VOICED else 0.0,
             segmenter=Segmenter(SETTINGS),
             open_microphone=self._open,
             start_transcription=self.jobs.append,
+            voice=self.voice,
             emit=lambda line: self.events.append(json.loads(line)),
             partial_every_seconds=PARTIAL_EVERY_FRAMES * FRAME_SECONDS,
         )
@@ -154,3 +171,54 @@ def test_a_failed_partial_is_not_an_error(harness):
     assert [event for event in harness.events if event["type"] == "error"] == []
     harness.frames(1, *[VOICED] * PARTIAL_EVERY_FRAMES)
     assert len(harness.jobs_for(Purpose.PARTIAL)) == 2
+
+
+def test_speaking_mutes_the_microphone_until_all_is_said(harness):
+    harness.daemon.handle(Listen(""))
+    harness.daemon.handle(Speak("Done. "))
+    harness.daemon.handle(Speak("The tests pass."))
+    harness.speak(1)
+    assert harness.voice.said == ["Done. ", "The tests pass."]
+    assert harness.jobs == []
+    assert harness.states() == ["listening", "speaking"]
+
+    harness.daemon.handle(Spoken(0))
+    harness.speak(1)
+    assert len(harness.jobs) == 1
+    assert harness.states()[1:3] == ["speaking", "listening"]
+
+
+def test_what_the_microphone_caught_while_speaking_is_dropped(harness):
+    harness.daemon.handle(Listen(""))
+    harness.frames(1, VOICED)
+    harness.daemon.handle(Speak("Done."))
+    harness.daemon.handle(Spoken(0))
+    harness.frames(1, SILENT, SILENT)
+    assert harness.jobs == []
+
+
+def test_hush_stops_speaking_and_listens(harness):
+    harness.daemon.handle(Listen(""))
+    harness.daemon.handle(Speak("Done."))
+    harness.daemon.handle(Hush())
+    assert harness.voice.hushed == 1
+    assert harness.states()[-1] == "listening"
+
+    harness.daemon.handle(Spoken(0))
+    assert harness.states().count("listening") == 2
+
+
+def test_a_transcript_arriving_while_speaking_keeps_it_speaking(harness):
+    harness.daemon.handle(Listen(""))
+    harness.speak(1)
+    harness.daemon.handle(Speak("On it."))
+    harness.daemon.handle(Transcribed(harness.jobs[-1], "and the lint"))
+    assert harness.states()[-1] == "speaking"
+
+
+def test_stop_hushes_too(harness):
+    harness.daemon.handle(Listen(""))
+    harness.daemon.handle(Speak("Done."))
+    harness.daemon.handle(Stop())
+    assert harness.voice.hushed == 1
+    assert harness.states()[-1] == "idle"

@@ -1,6 +1,6 @@
 import pytest
 
-from agent_voice.protocol import Listen, ProtocolError, Stop, parse_command
+from agent_voice.protocol import Hush, Listen, ProtocolError, Speak, Stop, parse_command
 
 
 @pytest.mark.parametrize(
@@ -8,6 +8,8 @@ from agent_voice.protocol import Listen, ProtocolError, Stop, parse_command
     [
         ('{"type": "listen", "vocabulary": "fishmonger"}', Listen("fishmonger")),
         ('{"type": "stop"}\n', Stop()),
+        ('{"type": "speak", "text": "Done."}', Speak("Done.")),
+        ('{"type": "hush"}', Hush()),
     ],
 )
 def test_commands_parse(line, command):

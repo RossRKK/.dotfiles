@@ -13,10 +13,20 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .daemon import Daemon, Frame, Input, StartTranscription, Transcribed, Transcription, TranscriptionFailed
+from .daemon import (
+    Daemon,
+    Frame,
+    Input,
+    Spoken,
+    StartTranscription,
+    Transcribed,
+    Transcription,
+    TranscriptionFailed,
+)
 from .microphone import Microphone
 from .protocol import ProtocolError, State, error_event, parse_command, state_event
 from .segmenter import Segmenter
+from .speaker import Speaker
 from .transcriber import WhisperServer, start_whisper_server
 
 log = logging.getLogger("agent_voice")
@@ -28,15 +38,23 @@ def main() -> None:
     emit = _emitter()
     emit(state_event(State.LOADING))
 
+    from piper import PiperVoice
     from pysilero_vad import SileroVoiceActivityDetector
 
     server_process, server = start_whisper_server(args.whisper_server, args.model)
     inbox: queue.Queue[Input | None] = queue.Queue()
+    piper = PiperVoice.load(args.voice)
+    speaker = Speaker(
+        synthesize=lambda text: (chunk.audio_int16_bytes for chunk in piper.synthesize(text)),
+        player=shlex.split(args.play.format(rate=piper.config.sample_rate)),
+        on_finished=lambda turn: inbox.put(Spoken(turn)),
+    )
     daemon = Daemon(
         speech_probability=SileroVoiceActivityDetector(),
         segmenter=Segmenter(),
         open_microphone=_microphone_opener(shlex.split(args.record), inbox),
         start_transcription=_transcription_starter(server, inbox),
+        voice=speaker,
         emit=emit,
     )
     threading.Thread(target=_read_commands, args=(inbox, emit), daemon=True).start()
@@ -56,6 +74,13 @@ def _arguments() -> argparse.Namespace:
         "--record",
         required=True,
         help="command writing 16 kHz 16-bit mono raw PCM to stdout, e.g. 'pw-record --rate 16000 "
+        "--channels 1 --format s16 -'",
+    )
+    parser.add_argument("--voice", type=Path, required=True, help="a Piper voice's .onnx, its .onnx.json beside it")
+    parser.add_argument(
+        "--play",
+        required=True,
+        help="command playing 16-bit mono raw PCM from stdin at {rate} Hz, e.g. 'pw-play --rate {rate} "
         "--channels 1 --format s16 -'",
     )
     return parser.parse_args()

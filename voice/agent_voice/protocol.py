@@ -17,7 +17,19 @@ class Stop:
     """Close the microphone, dropping any speech not yet transcribed."""
 
 
-Command = Listen | Stop
+@dataclass(frozen=True)
+class Speak:
+    """Say `text` aloud after anything already being said."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class Hush:
+    """Stop saying anything, dropping what is waiting to be said."""
+
+
+Command = Listen | Stop | Speak | Hush
 
 
 class ProtocolError(ValueError):
@@ -34,6 +46,10 @@ def parse_command(line: str) -> Command:
             return Listen(vocabulary)
         case {"type": "stop"}:
             return Stop()
+        case {"type": "speak", "text": str(text)}:
+            return Speak(text)
+        case {"type": "hush"}:
+            return Hush()
     raise ProtocolError(f"unknown command: {line.strip()}")
 
 
@@ -43,6 +59,7 @@ class State(enum.Enum):
     LISTENING = "listening"
     HEARING = "hearing"
     TRANSCRIBING = "transcribing"
+    SPEAKING = "speaking"
 
 
 def state_event(state: State) -> str:
