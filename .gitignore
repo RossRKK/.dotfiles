@@ -4,3 +4,6 @@ claude-plugins/*/tsconfig.json
 
 # Claude Code's per-agent git worktrees.
 .claude/worktrees/
+
+# Python bytecode.
+__pycache__/
