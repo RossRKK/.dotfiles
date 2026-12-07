@@ -41,7 +41,7 @@ let
       "${sox}/bin/sox -q -d -t raw -r 16000 -c 1 -b 16 -e signed-integer -";
   play =
     if stdenv.hostPlatform.isLinux then
-      "${pipewire}/bin/pw-play --rate {rate} --channels 1 --format s16 -"
+      "${pipewire}/bin/pw-play --raw --rate {rate} --channels 1 --format s16 -"
     else
       "${sox}/bin/play -q -t raw -r {rate} -c 1 -b 16 -e signed-integer -";
 in
