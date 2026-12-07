@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .daemon import (
     Daemon,
+    Echo,
     Frame,
     Input,
     Spoken,
@@ -55,6 +56,7 @@ def main() -> None:
         open_microphone=_microphone_opener(shlex.split(args.record), inbox),
         start_transcription=_transcription_starter(server, inbox),
         voice=speaker,
+        echo=Echo(args.echo),
         emit=emit,
     )
     threading.Thread(target=_read_commands, args=(inbox, emit), daemon=True).start()
@@ -82,6 +84,13 @@ def _arguments() -> argparse.Namespace:
         required=True,
         help="command playing 16-bit mono raw PCM from stdin at {rate} Hz, e.g. 'pw-play --rate {rate} "
         "--channels 1 --format s16 -'",
+    )
+    parser.add_argument(
+        "--echo",
+        choices=[echo.value for echo in Echo],
+        default=Echo.MUTED.value,
+        help="'cancelled' when the recorder takes the speakers' sound out, so talking over the voice hushes it; "
+        "else the microphone is 'muted' while it speaks",
     )
     return parser.parse_args()
 

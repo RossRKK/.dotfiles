@@ -27,6 +27,15 @@ log = logging.getLogger(__name__)
 PARTIAL_EVERY_SECONDS = 0.6
 
 
+class Echo(enum.Enum):
+    """How the microphone keeps from hearing the daemon's own voice."""
+
+    # Muted while it speaks: talking over it does nothing.
+    MUTED = "muted"
+    # The recorder takes the speakers' sound back out (PipeWire's echo-cancel), so talking over it hushes it.
+    CANCELLED = "cancelled"
+
+
 class Purpose(enum.Enum):
     # The words so far, shown while speech goes on.
     PARTIAL = "partial"
@@ -103,6 +112,7 @@ class Daemon:
         open_microphone: OpenMicrophone,
         start_transcription: StartTranscription,
         voice: Voice,
+        echo: Echo,
         emit: Callable[[str], None],
         partial_every_seconds: float = PARTIAL_EVERY_SECONDS,
     ) -> None:
@@ -111,7 +121,8 @@ class Daemon:
         self._open_microphone = open_microphone
         self._start_transcription = start_transcription
         self._voice = voice
-        # The turn being said aloud, while the microphone is muted so it doesn't hear it.
+        self._echo = echo
+        # The turn being said aloud.
         self._speaking: int | None = None
         self._emit = emit
         self._partial_every_frames = max(1, round(partial_every_seconds / FRAME_SECONDS))
@@ -132,15 +143,19 @@ class Daemon:
                 self._emit(state_event(self._state()))
             case Spoken(turn) if turn == self._speaking:
                 self._speaking = None
-                # What the microphone caught was the speakers.
-                self._segmenter.reset()
+                if self._echo == Echo.MUTED:
+                    # What the microphone caught was the speakers.
+                    self._segmenter.reset()
                 self._emit(state_event(self._state()))
-            case Frame(session, audio) if self._current(session) and self._speaking is None:
+            case Frame(session, audio) if self._current(session) and self._hearing_allowed():
                 self._frame(audio)
             case Transcribed(job, text) if self._current(job.session):
                 self._transcribed(job, text)
             case TranscriptionFailed(job, message) if self._current(job.session):
                 self._failed(job, message)
+
+    def _hearing_allowed(self) -> bool:
+        return self._speaking is None or self._echo == Echo.CANCELLED
 
     def _speak(self, text: str) -> None:
         turn = self._voice.say(text)
@@ -189,6 +204,10 @@ class Daemon:
             case SpeechStarted():
                 listening.utterance += 1
                 listening.frames_since_partial = 0
+                # Talking over it: what it was saying is no longer wanted.
+                if self._speaking is not None:
+                    self._voice.hush()
+                    self._speaking = None
                 self._emit(state_event(State.HEARING))
             case Noise():
                 self._emit(state_event(State.LISTENING))

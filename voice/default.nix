@@ -11,6 +11,9 @@
   whisper-cpp,
   pipewire,
   sox,
+  # A PipeWire source with the speakers' sound taken out (its echo-cancel module), to record
+  # from so talking over the voice hushes it; null records the default source, muted while it speaks.
+  echoCancelledSource ? null,
 }:
 
 let
@@ -31,7 +34,9 @@ let
   };
   record =
     if stdenv.hostPlatform.isLinux then
-      "${pipewire}/bin/pw-record --rate 16000 --channels 1 --format s16 -"
+      "${pipewire}/bin/pw-record ${
+        lib.optionalString (echoCancelledSource != null) "--target ${echoCancelledSource} "
+      }--rate 16000 --channels 1 --format s16 -"
     else
       "${sox}/bin/sox -q -d -t raw -r 16000 -c 1 -b 16 -e signed-integer -";
   play =
@@ -68,6 +73,8 @@ python3Packages.buildPythonApplication {
           "${voice}/en_GB-cori-high.onnx"
           "--play"
           play
+          "--echo"
+          (if echoCancelledSource != null then "cancelled" else "muted")
         ]
       )
     }

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from agent_voice.daemon import Daemon, Frame, Purpose, Spoken, Transcribed, Transcription, TranscriptionFailed
+from agent_voice.daemon import Daemon, Echo, Frame, Purpose, Spoken, Transcribed, Transcription, TranscriptionFailed
 from agent_voice.protocol import Hush, Listen, Speak, Stop
 from agent_voice.segmenter import FRAME_BYTES, FRAME_SECONDS, Segmenter, Settings
 
@@ -28,7 +28,7 @@ class FakeVoice:
 
 
 class Harness:
-    def __init__(self) -> None:
+    def __init__(self, echo: Echo = Echo.MUTED) -> None:
         self.events: list[dict] = []
         self.opened: list[int] = []
         self.closed: list[int] = []
@@ -40,6 +40,7 @@ class Harness:
             open_microphone=self._open,
             start_transcription=self.jobs.append,
             voice=self.voice,
+            echo=echo,
             emit=lambda line: self.events.append(json.loads(line)),
             partial_every_seconds=PARTIAL_EVERY_FRAMES * FRAME_SECONDS,
         )
@@ -222,3 +223,26 @@ def test_stop_hushes_too(harness):
     harness.daemon.handle(Stop())
     assert harness.voice.hushed == 1
     assert harness.states()[-1] == "idle"
+
+
+@pytest.fixture
+def cancelling() -> Harness:
+    return Harness(Echo.CANCELLED)
+
+
+def test_with_echo_cancelled_talking_over_it_hushes_it_and_is_heard(cancelling):
+    cancelling.daemon.handle(Listen(""))
+    cancelling.daemon.handle(Speak("Here is a long answer."))
+    cancelling.speak(1)
+    assert cancelling.voice.hushed == 1
+    assert len(cancelling.jobs) == 1
+    assert cancelling.states() == ["listening", "speaking", "hearing", "transcribing"]
+
+
+def test_with_echo_cancelled_speech_going_on_when_it_finishes_is_kept(cancelling):
+    cancelling.daemon.handle(Listen(""))
+    cancelling.daemon.handle(Speak("Done."))
+    cancelling.frames(1, VOICED)
+    cancelling.daemon.handle(Spoken(1))
+    cancelling.frames(1, SILENT, SILENT)
+    assert len(cancelling.jobs) == 1
