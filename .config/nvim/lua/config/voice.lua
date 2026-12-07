@@ -204,6 +204,9 @@ function receive(event)
   elseif event.type == "utterance" and listening_to then
     show_heard(listening_to, nil)
     dictate(listening_to, event.text)
+  elseif event.type == "stopped_listening" and listening_to then
+    vim.notify("Voice mode stopped listening: " .. event.reason, vim.log.levels.WARN)
+    stop_listening()
   elseif event.type == "error" then
     vim.notify("Voice mode: " .. event.message, vim.log.levels.ERROR)
   end

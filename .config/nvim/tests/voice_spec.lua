@@ -263,6 +263,21 @@ describe("voice mode", function()
     assert.is_nil(voice.label(1))
   end)
 
+  it("stops listening, saying why, when the daemon loses the microphone, still reading aloud", function()
+    voice.toggle_listening(1, words)
+    voice.toggle_reading(1)
+    local notified
+    local notify = vim.notify
+    vim.notify = function(msg, level, opts) ---@diagnostic disable-line: duplicate-set-field, unused-local
+      notified = msg
+    end
+    events({ type = "stopped_listening", reason = "its recorder exited 1: gone" })
+    vim.notify = notify
+
+    assert.equals("Voice mode stopped listening: its recorder exited 1: gone", notified)
+    assert.equals("voice: reading aloud", voice.label(1))
+  end)
+
   it("is off, and starts the daemon afresh next time, when the daemon exits", function()
     voice.toggle_listening(1, words)
     voice.toggle_reading(2)
