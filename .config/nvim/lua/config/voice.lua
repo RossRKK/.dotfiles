@@ -1,13 +1,20 @@
 -- Voice mode: an agent chat's prompt spoken rather than typed, and its reply heard rather than
 -- read, each switched on its own. The agent-voice daemon (voice/ at the repo root) listens, finds
 -- each utterance and transcribes it offline; the words are shown in the prompt as they are heard,
--- and each utterance is added to it and sent. It also reads the prose of the agent's reply aloud.
--- One daemon per nvim; each half is on for one chat at a time, as there is one microphone and
--- one speaker.
+-- and each utterance is added to it and sent, or only what is addressed to Claude when it listens
+-- for that. It also reads the prose of the agent's reply aloud. One daemon per nvim; each half is
+-- on for one chat at a time, as there is one microphone and one speaker.
 
 local M = {}
 
 ---@alias voice.State "loading"|"idle"|"listening"|"hearing"|"transcribing"|"speaking"
+
+--- What of what is said goes to the chat: all of it, or only what follows the trigger word.
+---@alias voice.Heed "everything"|"addressed"
+
+---@class voice.Listening
+---@field chat integer the session key of the chat listened to
+---@field heed voice.Heed
 
 ---@class voice.Daemon
 ---@field send fun(command: table)
@@ -24,13 +31,14 @@ local options = {
   end,
 }
 
+local trigger = require("util.trigger")
+
 ---@type voice.Daemon?
 local daemon
 ---@type voice.State
 local state = "loading"
---- The session key of the chat listened to.
----@type integer?
-local listening_to
+---@type voice.Listening?
+local listening
 --- The session key of the chat whose reply is read aloud.
 ---@type integer?
 local reading_aloud
@@ -42,7 +50,7 @@ local vocabulary = function()
   return ""
 end
 
-local receive, dictate, render, ensure_daemon, stop_listening, stop_reading, show_heard -- defined below their callers
+local receive, dictate, render, ensure_daemon, stop_listening, stop_reading, show_heard, hints, heeded -- defined below their callers
 
 local heard_ns = vim.api.nvim_create_namespace("voice_heard")
 
@@ -51,21 +59,25 @@ function M.setup(opts)
   options = vim.tbl_extend("force", options, opts)
 end
 
---- Listen to chat `key`, moving from any other chat; stop if it was listened to.
+--- Listen to chat `key`, heeding what `heed` says, moving from any other chat or way of heeding;
+--- stop if it was already listened to so.
 ---@param key integer
+---@param heed voice.Heed
 ---@param chat_vocabulary fun(): string names and identifiers said in the chat, to spell them as written
-function M.toggle_listening(key, chat_vocabulary)
-  if listening_to == key then
+function M.toggle_listening(key, heed, chat_vocabulary)
+  if listening and listening.chat == key and listening.heed == heed then
     return stop_listening()
   end
   if not ensure_daemon() then
     return
   end
-  local previous = listening_to
+  local previous = listening and listening.chat
   show_heard(previous, nil)
-  listening_to, vocabulary = key, chat_vocabulary
-  daemon.send({ type = "listen", vocabulary = vocabulary() })
-  render(previous)
+  listening, vocabulary = { chat = key, heed = heed }, chat_vocabulary
+  daemon.send({ type = "listen", vocabulary = hints() })
+  if previous ~= key then
+    render(previous)
+  end
   render(key)
 end
 
@@ -88,7 +100,7 @@ end
 --- Chat `key` has ended: what voice mode does for it stops.
 ---@param key integer
 function M.forget(key)
-  if listening_to == key then
+  if listening and listening.chat == key then
     stop_listening()
   end
   if reading_aloud == key then
@@ -140,9 +152,10 @@ end
 ---@return string?
 function M.label(key)
   local doing = {}
-  if listening_to == key then
+  if listening and listening.chat == key then
     -- While it speaks the microphone is still open.
-    doing[#doing + 1] = state == "speaking" and "listening" or state
+    local hearing = state == "speaking" and "listening" or state
+    doing[#doing + 1] = listening.heed == "addressed" and (hearing .. " for " .. trigger.word) or hearing
   end
   if reading_aloud == key then
     doing[#doing + 1] = state == "speaking" and "speaking" or "reading aloud"
@@ -166,9 +179,9 @@ function ensure_daemon()
 end
 
 function stop_listening()
-  local was = listening_to
+  local was = listening and listening.chat
   show_heard(was, nil)
-  listening_to = nil
+  listening = nil
   if daemon then
     daemon.send({ type = "stop" })
   end
@@ -185,26 +198,51 @@ function stop_reading()
   render(was)
 end
 
+--- The spelling hints for the transcriber: the trigger word first when it is listened for.
+---@return string
+function hints()
+  local words = vocabulary()
+  if listening and listening.heed == "addressed" then
+    return words == "" and trigger.word or (trigger.word .. ", " .. words)
+  end
+  return words
+end
+
+--- What of `text` goes to the chat listened to; nil when none of it does.
+---@param text string
+---@return string?
+function heeded(text)
+  assert(listening)
+  if listening.heed == "addressed" then
+    return trigger.after(text)
+  end
+  return text
+end
+
 ---@param event table
 function receive(event)
+  local chat = listening and listening.chat
   if event.type == "state" then
     state = event.state
     -- Speech has begun: what the chat says now is what it will be transcribed against.
-    if state == "hearing" and listening_to and daemon then
-      daemon.send({ type = "listen", vocabulary = vocabulary() })
+    if state == "hearing" and chat and daemon then
+      daemon.send({ type = "listen", vocabulary = hints() })
     else
-      show_heard(listening_to, nil)
+      show_heard(chat, nil)
     end
-    render(listening_to)
-    if reading_aloud ~= listening_to then
+    render(chat)
+    if reading_aloud ~= chat then
       render(reading_aloud)
     end
-  elseif event.type == "partial" and listening_to then
-    show_heard(listening_to, event.text)
-  elseif event.type == "utterance" and listening_to then
-    show_heard(listening_to, nil)
-    dictate(listening_to, event.text)
-  elseif event.type == "stopped_listening" and listening_to then
+  elseif event.type == "partial" and chat then
+    show_heard(chat, heeded(event.text))
+  elseif event.type == "utterance" and chat then
+    show_heard(chat, nil)
+    local text = heeded(event.text)
+    if text then
+      dictate(chat, text)
+    end
+  elseif event.type == "stopped_listening" and chat then
     vim.notify("Voice mode stopped listening: " .. event.reason, vim.log.levels.WARN)
     stop_listening()
   elseif event.type == "error" then

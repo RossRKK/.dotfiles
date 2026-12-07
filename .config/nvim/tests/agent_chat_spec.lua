@@ -135,8 +135,8 @@ local function fresh()
   package.loaded["agentic"] = fake_agentic()
   voice_toggled, voice_read, voice_forgotten, voice_label = {}, {}, {}, nil
   package.loaded["config.voice"] = {
-    toggle_listening = function(key, vocabulary)
-      voice_toggled[#voice_toggled + 1] = key
+    toggle_listening = function(key, heed, vocabulary)
+      voice_toggled[#voice_toggled + 1] = { key, heed }
       voice_vocabulary = vocabulary
     end,
     toggle_reading = function(key)
@@ -434,8 +434,19 @@ describe("agent_chat.new", function()
     vim.api.nvim_win_set_buf(0, widget.buf_nrs.chat)
     vim.api.nvim_feedkeys(vim.keycode("<C-Space>"), "x", false)
 
-    assert.same({ 2, 2, 2 }, voice_toggled)
+    assert.same({ { 2, "everything" }, { 2, "everything" }, { 2, "everything" } }, voice_toggled)
     assert.same({}, voice_read)
+  end)
+
+  it("switches listening for what is said to Claude on Ctrl+Alt+Space in its prompt and its chat", function()
+    new()
+    local widget = created[1].session.widget
+    vim.api.nvim_set_current_win(widget.win_nrs.input)
+    vim.api.nvim_feedkeys(vim.keycode("i<C-M-Space><Esc>"), "x", false)
+    vim.api.nvim_win_set_buf(0, widget.buf_nrs.chat)
+    vim.api.nvim_feedkeys(vim.keycode("<C-M-Space>"), "x", false)
+
+    assert.same({ { 1, "addressed" }, { 1, "addressed" } }, voice_toggled)
   end)
 
   it("switches reading its own chat aloud on Ctrl+Shift+Space in its prompt and its chat", function()

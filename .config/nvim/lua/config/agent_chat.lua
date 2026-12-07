@@ -206,16 +206,26 @@ function adopt(session, place)
     end, { buffer = session.widget.buf_nrs.input, desc = "Agent prompt: put text, or attach an image or file" })
   end
 
-  -- In any of the chat's windows Ctrl+Space switches listening to it, Ctrl+Shift+Space reading its
-  -- replies aloud; terminals without the kitty protocol send Ctrl+Space as Ctrl+@.
+  -- In any of the chat's windows Ctrl+Space switches listening to it, Ctrl+Alt+Space listening only for
+  -- what is addressed to Claude, Ctrl+Shift+Space reading its replies aloud; terminals without the
+  -- kitty protocol send Ctrl+Space as Ctrl+@.
+  local function listen(heed)
+    return function()
+      require("config.voice").toggle_listening(key, heed, function()
+        return vocabulary(key)
+      end)
+    end
+  end
   for _, panel in pairs(session.widget.buf_nrs) do
     for _, lhs in ipairs({ "<C-Space>", "<C-@>" }) do
-      vim.keymap.set({ "n", "i" }, lhs, function()
-        require("config.voice").toggle_listening(key, function()
-          return vocabulary(key)
-        end)
-      end, { buffer = panel, desc = "Agent chat: listen to what you say, or stop" })
+      vim.keymap.set({ "n", "i" }, lhs, listen("everything"), { buffer = panel, desc = "Agent chat: listen to what you say, or stop" })
     end
+    vim.keymap.set(
+      { "n", "i" },
+      "<C-M-Space>",
+      listen("addressed"),
+      { buffer = panel, desc = "Agent chat: listen for what you say to Claude, or stop" }
+    )
     vim.keymap.set({ "n", "i" }, "<C-S-Space>", function()
       require("config.voice").toggle_reading(key)
     end, { buffer = panel, desc = "Agent chat: read replies aloud, or stop" })
