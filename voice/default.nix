@@ -17,15 +17,15 @@
 }:
 
 let
-  # A Scottish voice.
-  voice = linkFarm "piper-en_GB-alan-medium" {
-    "en_GB-alan-medium.onnx" = fetchurl {
-      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/medium/en_GB-alan-medium.onnx";
-      hash = "sha256-FJmE/wrttT2dWgBR9c5dBTK8pSN9eo8W7GJNTZiQTdE=";
+  # A northern English voice.
+  voice = linkFarm "piper-en_GB-northern_english_male-medium" {
+    "en_GB-northern_english_male-medium.onnx" = fetchurl {
+      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx";
+      hash = "sha256-QRmdVXdsFCwVHgGM93vqgMpfAbe4NPgc14HfW3Ub8vs=";
     };
-    "en_GB-alan-medium.onnx.json" = fetchurl {
-      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/medium/en_GB-alan-medium.onnx.json";
-      hash = "sha256-cDHmmnjFNBAj3pkWZBV3BKvFwuHoBozfDpHHM4/P5oU=";
+    "en_GB-northern_english_male-medium.onnx.json" = fetchurl {
+      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx.json";
+      hash = "sha256-AVnUgWCSOOR+MRFEltAEuG17SdH5WoGt+25f91jZkBM=";
     };
   };
   model = fetchurl {
@@ -70,7 +70,7 @@ python3Packages.buildPythonApplication {
           "--record"
           record
           "--voice"
-          "${voice}/en_GB-alan-medium.onnx"
+          "${voice}/en_GB-northern_english_male-medium.onnx"
           "--play"
           play
           "--echo"
