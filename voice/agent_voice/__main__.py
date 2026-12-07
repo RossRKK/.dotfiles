@@ -13,7 +13,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .daemon import Daemon, Frame, Input, Transcribed, TranscriptionFailed
+from .daemon import Daemon, Frame, Input, StartTranscription, Transcribed, Transcription, TranscriptionFailed
 from .microphone import Microphone
 from .protocol import ProtocolError, State, error_event, parse_command, state_event
 from .segmenter import Segmenter
@@ -96,21 +96,19 @@ def _microphone_opener(command: list[str], inbox: "queue.Queue[Input | None]") -
     return open_microphone
 
 
-def _transcription_starter(
-    server: WhisperServer, inbox: "queue.Queue[Input | None]"
-) -> Callable[[int, bytes, str], None]:
+def _transcription_starter(server: WhisperServer, inbox: "queue.Queue[Input | None]") -> StartTranscription:
     # One at a time, so utterances arrive in the order they were spoken.
     worker = ThreadPoolExecutor(max_workers=1)
 
-    def transcribe(session: int, audio: bytes, vocabulary: str) -> None:
+    def transcribe(job: Transcription) -> None:
         try:
-            inbox.put(Transcribed(session, server.transcribe(audio, vocabulary)))
+            inbox.put(Transcribed(job, server.transcribe(job.audio, job.vocabulary)))
         except Exception as error:  # noqa: BLE001 - any failure is reported, the daemon carries on
             log.exception("transcription failed")
-            inbox.put(TranscriptionFailed(session, str(error)))
+            inbox.put(TranscriptionFailed(job, str(error)))
 
-    def start(session: int, audio: bytes, vocabulary: str) -> None:
-        worker.submit(transcribe, session, audio, vocabulary)
+    def start(job: Transcription) -> None:
+        worker.submit(transcribe, job)
 
     return start
 

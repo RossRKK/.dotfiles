@@ -127,6 +127,38 @@ describe("voice mode", function()
     assert.equals("in config/voice.lua, rename receive to handle", prompt(1))
   end)
 
+  local function heard(key)
+    local buf = sessions[key].widget.buf_nrs.input
+    return vim.iter(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true }))
+      :map(function(mark)
+        return mark[4].virt_text[1][1]
+      end)
+      :totable()
+  end
+
+  it("shows the words heard so far after what is typed, and clears them as the utterance is sent", function()
+    vim.api.nvim_buf_set_lines(sessions[1].widget.buf_nrs.input, 0, -1, false, { "then" })
+    voice.toggle(1, words)
+    events({ type = "state", state = "hearing" })
+    events({ type = "partial", text = "run the" })
+    events({ type = "partial", text = "run the tests" })
+    assert.same({ " run the tests" }, heard(1))
+
+    events({ type = "state", state = "transcribing" })
+    assert.same({}, heard(1))
+  end)
+
+  it("clears the words heard when it is switched off or moves", function()
+    voice.toggle(1, words)
+    events({ type = "partial", text = "run" })
+    voice.toggle(2, words)
+    assert.same({}, heard(1))
+
+    events({ type = "partial", text = "run" })
+    voice.toggle(2, words)
+    assert.same({}, heard(2))
+  end)
+
   it("drops an utterance that arrives once it is off", function()
     voice.toggle(1, words)
     voice.toggle(1, words)

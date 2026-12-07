@@ -64,6 +64,10 @@ class Segmenter:
     def speaking(self) -> bool:
         return self._speech is not None
 
+    def speech_audio(self) -> bytes:
+        """The speech going on so far, with its pre-roll; empty when there is none."""
+        return b"".join(self._speech.frames) if self._speech is not None else b""
+
     def reset(self) -> None:
         self._pre_roll.clear()
         self._speech = None

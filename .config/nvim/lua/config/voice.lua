@@ -1,6 +1,6 @@
 -- Voice mode: an agent chat's prompt spoken rather than typed. The agent-voice daemon
 -- (voice/ at the repo root) listens, finds each utterance and transcribes it offline;
--- each one is added to the prompt and sent. One daemon per nvim, on for one chat at a
+-- the words are shown in the prompt as they are heard, and each utterance is added to it and sent. One daemon per nvim, on for one chat at a
 -- time, as there is one microphone.
 
 local M = {}
@@ -35,7 +35,9 @@ local vocabulary = function()
   return ""
 end
 
-local receive, dictate, render, switch_off -- defined below their callers
+local receive, dictate, render, switch_off, show_heard -- defined below their callers
+
+local heard_ns = vim.api.nvim_create_namespace("voice_heard")
 
 ---@param opts voice.Options
 function M.setup(opts)
@@ -57,6 +59,7 @@ function M.toggle(key, chat_vocabulary)
     return vim.notify("Voice mode needs agent-voice, which this machine doesn't have", vim.log.levels.WARN)
   end
   local previous = active
+  show_heard(previous, nil)
   active, vocabulary = key, chat_vocabulary
   daemon.send({ type = "listen", vocabulary = vocabulary() })
   render(previous)
@@ -80,6 +83,7 @@ end
 
 function switch_off()
   local was = active
+  show_heard(was, nil)
   active = nil
   if daemon then
     daemon.send({ type = "stop" })
@@ -94,9 +98,14 @@ function receive(event)
     -- Speech has begun: what the chat says now is what it will be transcribed against.
     if state == "hearing" and active and daemon then
       daemon.send({ type = "listen", vocabulary = vocabulary() })
+    else
+      show_heard(active, nil)
     end
     render(active)
+  elseif event.type == "partial" and active then
+    show_heard(active, event.text)
   elseif event.type == "utterance" and active then
+    show_heard(active, nil)
     dictate(active, event.text)
   elseif event.type == "error" then
     vim.notify("Voice mode: " .. event.message, vim.log.levels.ERROR)
@@ -116,6 +125,27 @@ function dictate(key, text)
   local prompt = typed == "" and text or (typed .. " " .. text)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(prompt, "\n", { plain = true }))
   live.widget:_submit_input()
+end
+
+--- Show `text`, the words heard so far, after what is typed in chat `key`'s prompt; nil clears them.
+---@param key integer?
+---@param text string?
+function show_heard(key, text)
+  local live = key and require("agentic.session_registry").get(key)
+  if not live then
+    return
+  end
+  local buf = live.widget.buf_nrs.input
+  vim.api.nvim_buf_clear_namespace(buf, heard_ns, 0, -1)
+  if text then
+    local row = vim.api.nvim_buf_line_count(buf) - 1
+    local col = #vim.api.nvim_buf_get_lines(buf, row, row + 1, true)[1]
+    -- Inline, so it wraps with the prompt rather than running off its edge.
+    vim.api.nvim_buf_set_extmark(buf, heard_ns, row, col, {
+      virt_text = { { (col > 0 and " " or "") .. text, "Comment" } },
+      virt_text_pos = "inline",
+    })
+  end
 end
 
 --- Redraw chat `key`'s prompt title, which carries voice mode's label.

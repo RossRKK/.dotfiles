@@ -49,6 +49,11 @@ def state_event(state: State) -> str:
     return json.dumps({"type": "state", "state": state.value})
 
 
+def partial_event(text: str) -> str:
+    """The words of speech still going on, as heard so far."""
+    return json.dumps({"type": "partial", "text": text})
+
+
 def utterance_event(text: str) -> str:
     return json.dumps({"type": "utterance", "text": text})
 
