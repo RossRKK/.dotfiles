@@ -29,6 +29,11 @@ local state = "loading"
 --- The session key of the chat voice mode is on for.
 ---@type integer?
 local active
+--- Spelling context for what is said in that chat, as of now.
+---@type fun(): string
+local vocabulary = function()
+  return ""
+end
 
 local receive, dictate, render, switch_off -- defined below their callers
 
@@ -39,7 +44,8 @@ end
 
 --- Voice mode on for chat `key`, moving it from any other chat; off if it was on for `key`.
 ---@param key integer
-function M.toggle(key)
+---@param chat_vocabulary fun(): string names and identifiers said in the chat, to spell them as written
+function M.toggle(key, chat_vocabulary)
   if active == key then
     return switch_off()
   end
@@ -51,8 +57,8 @@ function M.toggle(key)
     return vim.notify("Voice mode needs agent-voice, which this machine doesn't have", vim.log.levels.WARN)
   end
   local previous = active
-  active = key
-  daemon.send({ type = "listen", vocabulary = "" })
+  active, vocabulary = key, chat_vocabulary
+  daemon.send({ type = "listen", vocabulary = vocabulary() })
   render(previous)
   render(key)
 end
@@ -85,6 +91,10 @@ end
 function receive(event)
   if event.type == "state" then
     state = event.state
+    -- Speech has begun: what the chat says now is what it will be transcribed against.
+    if state == "hearing" and active and daemon then
+      daemon.send({ type = "listen", vocabulary = vocabulary() })
+    end
     render(active)
   elseif event.type == "utterance" and active then
     dictate(active, event.text)

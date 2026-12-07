@@ -19,7 +19,7 @@ function M.setup(opts)
   options = vim.tbl_extend("force", options, opts)
 end
 
-local host, adopt, host_first, newest, start_spec, stop, paste, attach, type_into, pass_ctrl_keys, route_ctrl_key, chat_record, paint, repaint_all, title_hl, set_title_hl -- defined below their callers
+local host, adopt, host_first, newest, start_spec, stop, paste, attach, type_into, pass_ctrl_keys, route_ctrl_key, chat_record, paint, repaint_all, title_hl, set_title_hl, vocabulary -- defined below their callers
 
 -- A session's name and colour arrive as agent-status and Claude report them.
 vim.api.nvim_create_autocmd("User", {
@@ -209,7 +209,9 @@ function adopt(session, place)
   -- Ctrl+Space switches voice mode for this chat; terminals without the kitty protocol send it as Ctrl+@.
   for _, lhs in ipairs({ "<C-Space>", "<C-@>" }) do
     vim.keymap.set({ "n", "i" }, lhs, function()
-      require("config.voice").toggle(key)
+      require("config.voice").toggle(key, function()
+        return vocabulary(key)
+      end)
     end, { buffer = session.widget.buf_nrs.input, desc = "Agent prompt: voice mode on or off" })
   end
 
@@ -389,6 +391,26 @@ function route_ctrl_key(lhs)
     return lhs
   end
   return ""
+end
+
+--- Spelling context for speech in session `key`: its Claude's name, its workspace's and attached
+--- files' names, then the identifiers in the end of its chat.
+---@param key integer
+---@return string
+function vocabulary(key)
+  local live = require("agentic.session_registry").get(key)
+  if not live then
+    return ""
+  end
+  local names = { vim.fn.fnamemodify(vim.fn.getcwd(), ":t") }
+  table.insert(names, 1, M.agent_name(live.session_id))
+  for _, path in ipairs(live.file_list:get_files()) do
+    names[#names + 1] = vim.fn.fnamemodify(path, ":t")
+  end
+  local chat = live.widget.buf_nrs.chat
+  local lines = vim.api.nvim_buf_get_lines(chat, math.max(0, vim.api.nvim_buf_line_count(chat) - 200), -1, false)
+  -- About 150 tokens, within the 224 whisper reads.
+  return require("util.vocabulary").from(names, lines, 600)
 end
 
 --- Attach `paths` to session `key`'s next prompt, saying whether it took any.

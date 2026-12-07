@@ -9,7 +9,7 @@ require("tests.helpers.plugins").add("tokyonight.nvim")
 
 local agent_chat, fishmonger
 local created, shown, hidden, destroyed, rendered, stopped, cancelled
-local voice_toggled, voice_forgotten, voice_label
+local voice_toggled, voice_forgotten, voice_label, voice_vocabulary
 
 --- A fake agentic session whose chat buffer has agentic's filetype, its prompt
 --- opened under the chat on show as agentic's is.
@@ -33,6 +33,9 @@ local function fake_session(key)
   }
   -- As agentic's: takes a path only to a file that exists.
   local file_list = { files = {} }
+  function file_list:get_files()
+    return vim.deepcopy(self.files)
+  end
   function file_list:add(path)
     local stat = vim.uv.fs_stat(path)
     if stat and stat.type == "file" then
@@ -132,8 +135,9 @@ local function fresh()
   package.loaded["agentic"] = fake_agentic()
   voice_toggled, voice_forgotten, voice_label = {}, {}, nil
   package.loaded["config.voice"] = {
-    toggle = function(key)
+    toggle = function(key, vocabulary)
       voice_toggled[#voice_toggled + 1] = key
+      voice_vocabulary = vocabulary
     end,
     forget = function(key)
       voice_forgotten[#voice_forgotten + 1] = key
@@ -396,6 +400,24 @@ describe("agent_chat.new", function()
       assert.equals(
         "calm-otter | Prompt | voice: listening | submit: <CR>",
         agent_chat.input_header({ title = "󰦨 Prompt", suffix = "submit: <CR>" }, session.session_state)
+      )
+    end)
+
+    it("gives voice mode its Claude's name, the workspace's and attached files' names, then its chat's identifiers", function()
+      new()
+      report("acp-1", "calm-otter")
+      local session = created[1].session
+      local file = vim.fn.tempname() .. "_notes.md"
+      vim.fn.writefile({}, file)
+      session.file_list:add(file)
+      vim.api.nvim_buf_set_lines(session.widget.buf_nrs.chat, 0, -1, false, { "Edit config/voice.lua now." })
+      vim.api.nvim_set_current_win(session.widget.win_nrs.input)
+      vim.api.nvim_feedkeys(vim.keycode("<C-Space>"), "x", false)
+
+      local workspace = vim.fn.fnamemodify(vim.fn.getcwd(), ":t")
+      assert.equals(
+        ("calm-otter, %s, %s, config/voice.lua"):format(workspace, vim.fn.fnamemodify(file, ":t")),
+        voice_vocabulary()
       )
     end)
   end)
