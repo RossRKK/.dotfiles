@@ -1,5 +1,6 @@
 -- The prose of a streaming markdown reply, sentence by sentence, for reading aloud: code
--- blocks and tables left out, markdown's marks taken off, each sentence as soon as it ends.
+-- (blocks and inline), git SHAs and tables left out, markdown's marks taken off, each
+-- sentence as soon as it ends.
 
 local M = {}
 
@@ -10,7 +11,7 @@ local M = {}
 local Narration = {}
 Narration.__index = Narration
 
-local clean, is_fence, is_prose -- defined below their callers
+local clean, is_fence, is_prose, sentence_end, without_sha -- defined below their callers
 
 ---@return narration.Narration
 function M.new()
@@ -31,7 +32,7 @@ function Narration:push(chunk)
   end
   -- A sentence ends at its stop and the space after it; the line may still turn out to be code.
   if not self.in_code and is_prose(self.line) then
-    local ended = self.line:match("^.*()[%.!?:]%s")
+    local ended = sentence_end(self.line)
     if ended and ended > self.spoken then
       self:say(self.line:sub(self.spoken + 1, ended), sentences)
       self.spoken = ended
@@ -80,6 +81,28 @@ function is_prose(line)
   return not line:match("^%s*|") and not line:match("^%s*`?`?$") and not line:match("^%s*~")
 end
 
+--- Where the last whole sentence in `line` ends, outside inline code; nil when none has.
+---@param line string
+---@return integer?
+function sentence_end(line)
+  local last
+  for stop in line:gmatch("()[%.!?:]%s") do
+    local _, ticks = line:sub(1, stop):gsub("`", "")
+    if ticks % 2 == 0 then
+      last = stop
+    end
+  end
+  return last
+end
+
+--- `word` unless it looks like a git SHA: 7 to 40 hex digits, letters and numbers both.
+---@param word string
+---@return string
+function without_sha(word)
+  local sha = #word >= 7 and #word <= 40 and word:find("%d") and word:find("%a")
+  return sha and "" or word
+end
+
 --- `text` without markdown's marks, as it would be read.
 ---@param text string
 ---@return string
@@ -92,8 +115,12 @@ function clean(text)
       :gsub("^%s*%d+[.)]%s+", "")
       :gsub("!?%[([^%]]*)%]%b()", "%1")
       :gsub("https?://%S*[%w/]", "a link")
+      :gsub("(`+).-%1", "")
+      :gsub("%f[%w]%x+%f[%W]", without_sha)
+      :gsub("%(%s*%)", "")
       :gsub("[*_`]+", "")
       :gsub("%s+", " ")
+      :gsub(" ([%.,;:!?])", "%1")
   ))
 end
 
