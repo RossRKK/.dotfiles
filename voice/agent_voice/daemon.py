@@ -134,7 +134,6 @@ class Daemon:
             case Listen(vocabulary):
                 self._listen(vocabulary)
             case Stop():
-                self._hush()
                 self._stop()
             case Speak(text):
                 self._speak(text)
@@ -195,7 +194,7 @@ class Daemon:
             self._listening.close_microphone()
             log.info("stopped, session %d", self._listening.session)
             self._listening = None
-        self._emit(state_event(State.IDLE))
+        self._emit(state_event(self._state()))
 
     def _frame(self, audio: bytes) -> None:
         listening = self._listening

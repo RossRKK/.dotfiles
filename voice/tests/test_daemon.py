@@ -217,11 +217,14 @@ def test_a_transcript_arriving_while_speaking_keeps_it_speaking(harness):
     assert harness.states()[-1] == "speaking"
 
 
-def test_stop_hushes_too(harness):
+def test_stop_stops_listening_and_leaves_it_speaking(harness):
     harness.daemon.handle(Listen(""))
     harness.daemon.handle(Speak("Done."))
     harness.daemon.handle(Stop())
-    assert harness.voice.hushed == 1
+    assert harness.voice.hushed == 0
+    assert harness.states()[-1] == "speaking"
+
+    harness.daemon.handle(Spoken(0))
     assert harness.states()[-1] == "idle"
 
 
