@@ -1,12 +1,13 @@
--- Voice mode: an agent chat's prompt spoken rather than typed. The agent-voice daemon
--- (voice/ at the repo root) listens, finds each utterance and transcribes it offline;
--- the words are shown in the prompt as they are heard, and each utterance is added to it and sent;
--- the prose of the agent's reply is read aloud. One daemon per nvim, on for one chat at a
--- time, as there is one microphone.
+-- Voice mode: an agent chat's prompt spoken rather than typed, and its reply heard rather than
+-- read, each switched on its own. The agent-voice daemon (voice/ at the repo root) listens, finds
+-- each utterance and transcribes it offline; the words are shown in the prompt as they are heard,
+-- and each utterance is added to it and sent. It also reads the prose of the agent's reply aloud.
+-- One daemon per nvim; each half is on for one chat at a time, as there is one microphone and
+-- one speaker.
 
 local M = {}
 
----@alias voice.State "loading"|"idle"|"listening"|"hearing"|"transcribing"
+---@alias voice.State "loading"|"idle"|"listening"|"hearing"|"transcribing"|"speaking"
 
 ---@class voice.Daemon
 ---@field send fun(command: table)
@@ -27,18 +28,21 @@ local options = {
 local daemon
 ---@type voice.State
 local state = "loading"
---- The session key of the chat voice mode is on for.
+--- The session key of the chat listened to.
 ---@type integer?
-local active
+local listening_to
+--- The session key of the chat whose reply is read aloud.
+---@type integer?
+local reading_aloud
 --- The prose of that chat's reply being read aloud.
-local reading = require("util.narration").new()
---- Spelling context for what is said in that chat, as of now.
+local narration = require("util.narration").new()
+--- Spelling context for what is said in the chat listened to, as of now.
 ---@type fun(): string
 local vocabulary = function()
   return ""
 end
 
-local receive, dictate, render, switch_off, show_heard -- defined below their callers
+local receive, dictate, render, ensure_daemon, stop_listening, stop_reading, show_heard -- defined below their callers
 
 local heard_ns = vim.api.nvim_create_namespace("voice_heard")
 
@@ -47,34 +51,48 @@ function M.setup(opts)
   options = vim.tbl_extend("force", options, opts)
 end
 
---- Voice mode on for chat `key`, moving it from any other chat; off if it was on for `key`.
+--- Listen to chat `key`, moving from any other chat; stop if it was listened to.
 ---@param key integer
 ---@param chat_vocabulary fun(): string names and identifiers said in the chat, to spell them as written
-function M.toggle(key, chat_vocabulary)
-  if active == key then
-    return switch_off()
+function M.toggle_listening(key, chat_vocabulary)
+  if listening_to == key then
+    return stop_listening()
   end
-  daemon = daemon or options.start_daemon(receive, function()
-    daemon, state = nil, "loading"
-    switch_off()
-  end)
-  if not daemon then
-    return vim.notify("Voice mode needs agent-voice, which this machine doesn't have", vim.log.levels.WARN)
+  if not ensure_daemon() then
+    return
   end
-  local previous = active
+  local previous = listening_to
   show_heard(previous, nil)
-  daemon.send({ type = "hush" })
-  active, vocabulary, reading = key, chat_vocabulary, require("util.narration").new()
+  listening_to, vocabulary = key, chat_vocabulary
   daemon.send({ type = "listen", vocabulary = vocabulary() })
   render(previous)
   render(key)
 end
 
---- Chat `key` has ended: voice mode stops if it was on for it.
+--- Read chat `key`'s replies aloud, moving from any other chat; stop if it was read aloud.
+---@param key integer
+function M.toggle_reading(key)
+  if reading_aloud == key then
+    return stop_reading()
+  end
+  if not ensure_daemon() then
+    return
+  end
+  local previous = reading_aloud
+  daemon.send({ type = "hush" })
+  reading_aloud, narration = key, require("util.narration").new()
+  render(previous)
+  render(key)
+end
+
+--- Chat `key` has ended: what voice mode does for it stops.
 ---@param key integer
 function M.forget(key)
-  if active == key then
-    switch_off()
+  if listening_to == key then
+    stop_listening()
+  end
+  if reading_aloud == key then
+    stop_reading()
   end
 end
 
@@ -82,8 +100,8 @@ end
 ---@param key integer
 ---@param text string
 function M.reply(key, text)
-  if active == key and daemon then
-    for _, sentence in ipairs(reading:push(text)) do
+  if reading_aloud == key and daemon then
+    for _, sentence in ipairs(narration:push(text)) do
       daemon.send({ type = "speak", text = sentence })
     end
   end
@@ -92,8 +110,8 @@ end
 --- Chat `key`'s reply has ended; the rest of it is read aloud.
 ---@param key integer
 function M.reply_ended(key)
-  if active == key and daemon then
-    for _, sentence in ipairs(reading:finish()) do
+  if reading_aloud == key and daemon then
+    for _, sentence in ipairs(narration:finish()) do
       daemon.send({ type = "speak", text = sentence })
     end
   end
@@ -103,7 +121,7 @@ end
 ---@param key integer
 ---@param action string
 function M.permission_asked(key, action)
-  if active == key and daemon then
+  if reading_aloud == key and daemon then
     daemon.send({ type = "speak", text = "It needs your permission: " .. action })
   end
 end
@@ -111,9 +129,9 @@ end
 --- A prompt went from chat `key`: what is still being read of the last reply is old news.
 ---@param key integer
 function M.prompted(key)
-  if active == key and daemon then
+  if reading_aloud == key and daemon then
     daemon.send({ type = "hush" })
-    reading = require("util.narration").new()
+    narration = require("util.narration").new()
   end
 end
 
@@ -121,17 +139,49 @@ end
 ---@param key integer
 ---@return string?
 function M.label(key)
-  return active == key and ("voice: " .. state) or nil
+  local doing = {}
+  if listening_to == key then
+    -- While it speaks the microphone is still open.
+    doing[#doing + 1] = state == "speaking" and "listening" or state
+  end
+  if reading_aloud == key then
+    doing[#doing + 1] = state == "speaking" and "speaking" or "reading aloud"
+  end
+  return #doing > 0 and ("voice: " .. table.concat(doing, ", ")) or nil
 end
 
-function switch_off()
-  local was = active
+--- Start the daemon unless it runs; false, having said why, when it can't.
+---@return boolean
+function ensure_daemon()
+  daemon = daemon
+    or options.start_daemon(receive, function()
+      daemon, state = nil, "loading"
+      stop_listening()
+      stop_reading()
+    end)
+  if not daemon then
+    vim.notify("Voice mode needs agent-voice, which this machine doesn't have", vim.log.levels.WARN)
+  end
+  return daemon ~= nil
+end
+
+function stop_listening()
+  local was = listening_to
   show_heard(was, nil)
-  active = nil
+  listening_to = nil
   if daemon then
     daemon.send({ type = "stop" })
   end
-  reading = require("util.narration").new()
+  render(was)
+end
+
+function stop_reading()
+  local was = reading_aloud
+  reading_aloud = nil
+  if daemon then
+    daemon.send({ type = "hush" })
+  end
+  narration = require("util.narration").new()
   render(was)
 end
 
@@ -140,17 +190,20 @@ function receive(event)
   if event.type == "state" then
     state = event.state
     -- Speech has begun: what the chat says now is what it will be transcribed against.
-    if state == "hearing" and active and daemon then
+    if state == "hearing" and listening_to and daemon then
       daemon.send({ type = "listen", vocabulary = vocabulary() })
     else
-      show_heard(active, nil)
+      show_heard(listening_to, nil)
     end
-    render(active)
-  elseif event.type == "partial" and active then
-    show_heard(active, event.text)
-  elseif event.type == "utterance" and active then
-    show_heard(active, nil)
-    dictate(active, event.text)
+    render(listening_to)
+    if reading_aloud ~= listening_to then
+      render(reading_aloud)
+    end
+  elseif event.type == "partial" and listening_to then
+    show_heard(listening_to, event.text)
+  elseif event.type == "utterance" and listening_to then
+    show_heard(listening_to, nil)
+    dictate(listening_to, event.text)
   elseif event.type == "error" then
     vim.notify("Voice mode: " .. event.message, vim.log.levels.ERROR)
   end

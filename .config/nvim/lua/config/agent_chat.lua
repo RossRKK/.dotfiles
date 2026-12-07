@@ -206,13 +206,19 @@ function adopt(session, place)
     end, { buffer = session.widget.buf_nrs.input, desc = "Agent prompt: put text, or attach an image or file" })
   end
 
-  -- Ctrl+Space switches voice mode for this chat; terminals without the kitty protocol send it as Ctrl+@.
-  for _, lhs in ipairs({ "<C-Space>", "<C-@>" }) do
-    vim.keymap.set({ "n", "i" }, lhs, function()
-      require("config.voice").toggle(key, function()
-        return vocabulary(key)
-      end)
-    end, { buffer = session.widget.buf_nrs.input, desc = "Agent prompt: voice mode on or off" })
+  -- In any of the chat's windows Ctrl+Space switches listening to it, Ctrl+Shift+Space reading its
+  -- replies aloud; terminals without the kitty protocol send Ctrl+Space as Ctrl+@.
+  for _, panel in pairs(session.widget.buf_nrs) do
+    for _, lhs in ipairs({ "<C-Space>", "<C-@>" }) do
+      vim.keymap.set({ "n", "i" }, lhs, function()
+        require("config.voice").toggle_listening(key, function()
+          return vocabulary(key)
+        end)
+      end, { buffer = panel, desc = "Agent chat: listen to what you say, or stop" })
+    end
+    vim.keymap.set({ "n", "i" }, "<C-S-Space>", function()
+      require("config.voice").toggle_reading(key)
+    end, { buffer = panel, desc = "Agent chat: read replies aloud, or stop" })
   end
 
   pass_ctrl_keys(session.widget.buf_nrs.input)

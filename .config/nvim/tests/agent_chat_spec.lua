@@ -9,7 +9,7 @@ require("tests.helpers.plugins").add("tokyonight.nvim")
 
 local agent_chat, fishmonger
 local created, shown, hidden, destroyed, rendered, stopped, cancelled
-local voice_toggled, voice_forgotten, voice_label, voice_vocabulary
+local voice_toggled, voice_read, voice_forgotten, voice_label, voice_vocabulary
 
 --- A fake agentic session whose chat buffer has agentic's filetype, its prompt
 --- opened under the chat on show as agentic's is.
@@ -133,11 +133,14 @@ local function fresh()
   fishmonger.setup_exit()
   package.loaded["agentic.session_registry"] = fake_registry()
   package.loaded["agentic"] = fake_agentic()
-  voice_toggled, voice_forgotten, voice_label = {}, {}, nil
+  voice_toggled, voice_read, voice_forgotten, voice_label = {}, {}, {}, nil
   package.loaded["config.voice"] = {
-    toggle = function(key, vocabulary)
+    toggle_listening = function(key, vocabulary)
       voice_toggled[#voice_toggled + 1] = key
       voice_vocabulary = vocabulary
+    end,
+    toggle_reading = function(key)
+      voice_read[#voice_read + 1] = key
     end,
     forget = function(key)
       voice_forgotten[#voice_forgotten + 1] = key
@@ -422,14 +425,30 @@ describe("agent_chat.new", function()
     end)
   end)
 
-  it("switches voice mode for its own chat on Ctrl+Space in its prompt, in either mode", function()
+  it("switches listening to its own chat on Ctrl+Space in its prompt and its chat, in either mode", function()
     new()
     new()
-    vim.api.nvim_set_current_win(created[2].session.widget.win_nrs.input)
-
+    local widget = created[2].session.widget
+    vim.api.nvim_set_current_win(widget.win_nrs.input)
     vim.api.nvim_feedkeys(vim.keycode("i<C-Space><Esc><C-@>"), "x", false)
+    vim.api.nvim_win_set_buf(0, widget.buf_nrs.chat)
+    vim.api.nvim_feedkeys(vim.keycode("<C-Space>"), "x", false)
 
-    assert.same({ 2, 2 }, voice_toggled)
+    assert.same({ 2, 2, 2 }, voice_toggled)
+    assert.same({}, voice_read)
+  end)
+
+  it("switches reading its own chat aloud on Ctrl+Shift+Space in its prompt and its chat", function()
+    new()
+    new()
+    local widget = created[2].session.widget
+    vim.api.nvim_set_current_win(widget.win_nrs.input)
+    vim.api.nvim_feedkeys(vim.keycode("i<C-S-Space><Esc>"), "x", false)
+    vim.api.nvim_win_set_buf(0, widget.buf_nrs.chat)
+    vim.api.nvim_feedkeys(vim.keycode("<C-S-Space>"), "x", false)
+
+    assert.same({ 2, 2 }, voice_read)
+    assert.same({}, voice_toggled)
   end)
 
   it("ends voice mode with the chat when its tab is killed", function()

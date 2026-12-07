@@ -64,18 +64,18 @@ describe("voice mode", function()
   end)
 
   it("starts the daemon once and listens for the chat it is switched on in", function()
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
     events({ type = "state", state = "listening" })
 
     assert.equals(1, started)
-    assert.same({ { type = "hush" }, { type = "listen", vocabulary = "calm-otter" } }, sent)
+    assert.same({ { type = "listen", vocabulary = "calm-otter" } }, sent)
     assert.equals("voice: listening", voice.label(1))
     assert.is_nil(voice.label(2))
   end)
 
   it("switched on again in the same chat, stops listening", function()
-    voice.toggle(1, words)
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
+    voice.toggle_listening(1, words)
 
     assert.same({ type = "stop" }, sent[#sent])
     assert.is_nil(voice.label(1))
@@ -83,9 +83,9 @@ describe("voice mode", function()
   end)
 
   it("moves to another chat, redrawing both prompts' titles", function()
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
     rendered = {}
-    voice.toggle(2, words)
+    voice.toggle_listening(2, words)
 
     assert.is_nil(voice.label(1))
     assert.equals("voice: loading", voice.label(2))
@@ -93,7 +93,7 @@ describe("voice mode", function()
   end)
 
   it("redraws the chat's prompt title as the daemon's state changes", function()
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
     rendered = {}
     events({ type = "state", state = "hearing" })
 
@@ -102,7 +102,7 @@ describe("voice mode", function()
   end)
 
   it("gives the daemon the chat's vocabulary afresh as speech begins", function()
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
     said = "calm-otter, config/voice.lua"
     events({ type = "state", state = "hearing" })
 
@@ -110,7 +110,7 @@ describe("voice mode", function()
   end)
 
   it("sends each utterance as the chat's prompt", function()
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
     events({ type = "utterance", text = "run the tests" })
 
     assert.same({ { key = 1, prompt = "run the tests" } }, submitted)
@@ -120,7 +120,7 @@ describe("voice mode", function()
   it("adds an utterance after what was typed, and it stays while the agent is busy", function()
     sessions[1].busy = true
     vim.api.nvim_buf_set_lines(sessions[1].widget.buf_nrs.input, 0, -1, false, { "in config/voice.lua," })
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
     events({ type = "utterance", text = "rename receive" })
     events({ type = "utterance", text = "to handle" })
 
@@ -138,7 +138,7 @@ describe("voice mode", function()
 
   it("shows the words heard so far after what is typed, and clears them as the utterance is sent", function()
     vim.api.nvim_buf_set_lines(sessions[1].widget.buf_nrs.input, 0, -1, false, { "then" })
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
     events({ type = "state", state = "hearing" })
     events({ type = "partial", text = "run the" })
     events({ type = "partial", text = "run the tests" })
@@ -149,13 +149,13 @@ describe("voice mode", function()
   end)
 
   it("clears the words heard when it is switched off or moves", function()
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
     events({ type = "partial", text = "run" })
-    voice.toggle(2, words)
+    voice.toggle_listening(2, words)
     assert.same({}, heard(1))
 
     events({ type = "partial", text = "run" })
-    voice.toggle(2, words)
+    voice.toggle_listening(2, words)
     assert.same({}, heard(2))
   end)
 
@@ -171,7 +171,7 @@ describe("voice mode", function()
   end
 
   it("reads the prose of its chat's reply aloud as each sentence ends, not another chat's", function()
-    voice.toggle(1, words)
+    voice.toggle_reading(1)
     voice.reply(1, "Done. The tests")
     voice.reply(2, "Elsewhere. ")
     voice.reply(1, " pass\n```\nmake test\n```\n")
@@ -181,7 +181,7 @@ describe("voice mode", function()
   end)
 
   it("says a permission request in its chat briefly", function()
-    voice.toggle(1, words)
+    voice.toggle_reading(1)
     voice.permission_asked(1, "Bash: make test")
     voice.permission_asked(2, "Bash: rm -rf")
 
@@ -189,7 +189,7 @@ describe("voice mode", function()
   end)
 
   it("hushes what it is reading when a prompt is sent, and reads the next reply afresh", function()
-    voice.toggle(1, words)
+    voice.toggle_reading(1)
     voice.reply(1, "Half a sente")
     voice.prompted(1)
     voice.reply(1, "New reply.")
@@ -199,6 +199,45 @@ describe("voice mode", function()
     assert.same({ "New reply." }, spoken())
   end)
 
+  it("reads a chat aloud apart from listening to it, each switched on its own", function()
+    voice.toggle_reading(1)
+    assert.equals("voice: reading aloud", voice.label(1))
+    assert.equals(1, started)
+
+    voice.toggle_listening(1, words)
+    events({ type = "state", state = "speaking" })
+    assert.equals("voice: listening, speaking", voice.label(1))
+
+    voice.toggle_listening(1, words)
+    assert.same({ type = "stop" }, sent[#sent])
+    assert.equals("voice: speaking", voice.label(1))
+    voice.reply(1, "Still heard. ")
+    assert.same({ "Still heard." }, spoken())
+  end)
+
+  it("stops reading aloud when switched off again, hushing what it was saying", function()
+    voice.toggle_listening(1, words)
+    voice.toggle_reading(1)
+    voice.toggle_reading(1)
+    voice.reply(1, "Unheard. ")
+
+    assert.same({ type = "hush" }, sent[#sent])
+    assert.same({}, spoken())
+    assert.equals("voice: loading", voice.label(1))
+  end)
+
+  it("reads one chat aloud at a time, redrawing both titles as it moves", function()
+    voice.toggle_reading(1)
+    rendered = {}
+    voice.toggle_reading(2)
+    voice.reply(1, "Old chat. ")
+    voice.reply(2, "New chat. ")
+
+    assert.is_nil(voice.label(1))
+    assert.same({ "New chat." }, spoken())
+    assert.same({ { key = 1, window = "input" }, { key = 2, window = "input" } }, rendered)
+  end)
+
   it("reads nothing while it is off", function()
     voice.reply(1, "Done. ")
     voice.permission_asked(1, "Bash")
@@ -206,29 +245,32 @@ describe("voice mode", function()
   end)
 
   it("drops an utterance that arrives once it is off", function()
-    voice.toggle(1, words)
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
+    voice.toggle_listening(1, words)
     events({ type = "utterance", text = "too late" })
 
     assert.same({}, submitted)
   end)
 
   it("stops when the chat it is on for ends, not another", function()
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
+    voice.toggle_reading(1)
     voice.forget(2)
     assert.equals(2, #sent)
 
     voice.forget(1)
-    assert.same({ type = "stop" }, sent[3])
+    assert.same({ { type = "stop" }, { type = "hush" } }, { sent[3], sent[4] })
     assert.is_nil(voice.label(1))
   end)
 
   it("is off, and starts the daemon afresh next time, when the daemon exits", function()
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
+    voice.toggle_reading(2)
     exited()
 
     assert.is_nil(voice.label(1))
-    voice.toggle(1, words)
+    assert.is_nil(voice.label(2))
+    voice.toggle_listening(1, words)
     assert.equals(2, started)
   end)
 
@@ -239,7 +281,7 @@ describe("voice mode", function()
     vim.notify = function(msg, level, opts) ---@diagnostic disable-line: duplicate-set-field, unused-local
       notified = msg
     end
-    voice.toggle(1, words)
+    voice.toggle_listening(1, words)
     vim.notify = notify
 
     assert.matches("agent%-voice", notified)
