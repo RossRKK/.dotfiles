@@ -12,5 +12,6 @@
   taskbar.extraLaunchers = [
     "applications:discord.desktop"
     "applications:steam.desktop"
+    "applications:beepertexts.desktop"
   ];
 }
