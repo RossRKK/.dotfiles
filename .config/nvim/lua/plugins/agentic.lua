@@ -44,6 +44,25 @@ return {
       },
       -- Unbound: in a fishmonger tab agentic's close hid the prompt and left the chat behind.
       keymaps = { widget = { close = {} } },
+      -- Voice mode (config/voice.lua) reads the reply aloud, hushing when a new prompt goes.
+      hooks = {
+        on_session_update = function(data)
+          local update = data.update
+          if update.sessionUpdate == "agent_message_chunk" and update.content and update.content.type == "text" then
+            require("config.voice").reply(data.session_key, update.content.text)
+          end
+        end,
+        on_response_complete = function(data)
+          require("config.voice").reply_ended(data.session_key)
+        end,
+        on_request_permission = function(data)
+          local call = data.request.toolCall
+          require("config.voice").permission_asked(data.session_key, call and call.title or "a tool")
+        end,
+        on_prompt_submit = function(data)
+          require("config.voice").prompted(data.session_key)
+        end,
+      },
       -- Each panel's title is a bar across its window, not a centred island.
       header_align = "full",
       headers = {

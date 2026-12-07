@@ -1,6 +1,7 @@
 -- Voice mode: an agent chat's prompt spoken rather than typed. The agent-voice daemon
 -- (voice/ at the repo root) listens, finds each utterance and transcribes it offline;
--- the words are shown in the prompt as they are heard, and each utterance is added to it and sent. One daemon per nvim, on for one chat at a
+-- the words are shown in the prompt as they are heard, and each utterance is added to it and sent;
+-- the prose of the agent's reply is read aloud. One daemon per nvim, on for one chat at a
 -- time, as there is one microphone.
 
 local M = {}
@@ -29,6 +30,8 @@ local state = "loading"
 --- The session key of the chat voice mode is on for.
 ---@type integer?
 local active
+--- The prose of that chat's reply being read aloud.
+local reading = require("util.narration").new()
 --- Spelling context for what is said in that chat, as of now.
 ---@type fun(): string
 local vocabulary = function()
@@ -60,7 +63,8 @@ function M.toggle(key, chat_vocabulary)
   end
   local previous = active
   show_heard(previous, nil)
-  active, vocabulary = key, chat_vocabulary
+  daemon.send({ type = "hush" })
+  active, vocabulary, reading = key, chat_vocabulary, require("util.narration").new()
   daemon.send({ type = "listen", vocabulary = vocabulary() })
   render(previous)
   render(key)
@@ -71,6 +75,45 @@ end
 function M.forget(key)
   if active == key then
     switch_off()
+  end
+end
+
+--- A piece of chat `key`'s reply has streamed in; its sentences are read aloud as they end.
+---@param key integer
+---@param text string
+function M.reply(key, text)
+  if active == key and daemon then
+    for _, sentence in ipairs(reading:push(text)) do
+      daemon.send({ type = "speak", text = sentence })
+    end
+  end
+end
+
+--- Chat `key`'s reply has ended; the rest of it is read aloud.
+---@param key integer
+function M.reply_ended(key)
+  if active == key and daemon then
+    for _, sentence in ipairs(reading:finish()) do
+      daemon.send({ type = "speak", text = sentence })
+    end
+  end
+end
+
+--- The agent in chat `key` asks permission for `action`, which is said rather than read in full.
+---@param key integer
+---@param action string
+function M.permission_asked(key, action)
+  if active == key and daemon then
+    daemon.send({ type = "speak", text = "It needs your permission: " .. action })
+  end
+end
+
+--- A prompt went from chat `key`: what is still being read of the last reply is old news.
+---@param key integer
+function M.prompted(key)
+  if active == key and daemon then
+    daemon.send({ type = "hush" })
+    reading = require("util.narration").new()
   end
 end
 
@@ -88,6 +131,7 @@ function switch_off()
   if daemon then
     daemon.send({ type = "stop" })
   end
+  reading = require("util.narration").new()
   render(was)
 end
 

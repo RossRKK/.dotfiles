@@ -116,3 +116,44 @@ describe("a thinking block in an agent chat", function()
     vim.api.nvim_buf_delete(buf, { force = true })
   end)
 end)
+
+describe("agentic's hooks under this config", function()
+  local calls
+  before_each(function()
+    calls = {}
+    package.loaded["config.voice"] = setmetatable({}, {
+      __index = function(_, name)
+        return function(...)
+          calls[#calls + 1] = { name, ... }
+        end
+      end,
+    })
+  end)
+  after_each(function()
+    package.loaded["config.voice"] = nil
+  end)
+
+  local hooks = require("plugins.agentic")[1].opts.hooks
+
+  it("give voice mode the text of the agent's reply, not its thoughts or tool calls", function()
+    local function update(kind, content)
+      hooks.on_session_update({ session_key = 3, update = { sessionUpdate = kind, content = content } })
+    end
+    update("agent_message_chunk", { type = "text", text = "Done." })
+    update("agent_thought_chunk", { type = "text", text = "Hmm." })
+    update("tool_call", nil)
+
+    assert.same({ { "reply", 3, "Done." } }, calls)
+  end)
+
+  it("tell voice mode when a reply ends, a prompt goes and permission is asked", function()
+    hooks.on_response_complete({ session_key = 3, success = true })
+    hooks.on_prompt_submit({ session_key = 3, prompt = "go" })
+    hooks.on_request_permission({ session_key = 3, request = { toolCall = { title = "Bash: make test" } } })
+
+    assert.same(
+      { { "reply_ended", 3 }, { "prompted", 3 }, { "permission_asked", 3, "Bash: make test" } },
+      calls
+    )
+  end)
+end)
