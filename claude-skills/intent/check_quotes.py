@@ -49,15 +49,15 @@ def misquoted_pieces(intent: str, said: list[str]) -> list[Piece]:
 
 
 def user_messages(transcript_lines: list[str]) -> list[str]:
-    """The text the user typed, from the lines of a session's JSONL transcript."""
     messages = []
     for line in transcript_lines:
         entry = json.loads(line)
-        if entry.get("type") != "user" or entry.get("isMeta"):
+        # Sub-agent reports, task notifications and commands are user entries too.
+        if entry.get("type") != "user" or entry.get("origin", {}).get("kind") != "human":
             continue
         text = message_text(entry["message"]["content"])
-        if is_typed_by_user(text):
-            messages.append(re.sub(r"<system-reminder>.*?</system-reminder>", " ", text, flags=re.S))
+        # The harness injects reminders into the user's messages.
+        messages.append(re.sub(r"<system-reminder>.*?</system-reminder>", " ", text, flags=re.S))
     return messages
 
 
@@ -112,12 +112,6 @@ def message_text(content: str | list[dict]) -> str:
     if isinstance(content, str):
         return content
     return "\n".join(part["text"] for part in content if part.get("type") == "text")
-
-
-def is_typed_by_user(text: str) -> bool:
-    return bool(text.strip()) and not re.match(
-        r"\s*(<command-|<local-command|\[Request interrupted)", text
-    )
 
 
 def normalise(text: str) -> str:

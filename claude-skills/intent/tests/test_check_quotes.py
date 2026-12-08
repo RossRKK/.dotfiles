@@ -46,20 +46,21 @@ def test_misquoted_pieces(intent, misquoted):
     assert misquoted_pieces(intent, SAID) == misquoted
 
 
-def entry(content, **extra):
-    return json.dumps({"type": "user", "message": {"role": "user", "content": content}, **extra})
+def entry(content, origin):
+    return json.dumps({"type": "user", "message": {"role": "user", "content": content}, "origin": {"kind": origin}})
 
 
 def test_user_messages_keeps_only_what_the_user_typed():
     lines = [
-        entry("typed as a string"),
-        entry([{"type": "text", "text": "typed as parts"}, {"type": "image"}]),
-        entry([{"type": "tool_result", "content": "tool output"}]),
-        entry("skill body", isMeta=True),
-        entry("<command-name>/clear</command-name>"),
-        entry("[Request interrupted by user]"),
-        entry("typed<system-reminder>injected</system-reminder> with a reminder"),
-        json.dumps({"type": "assistant", "message": {"content": "the agent's words"}}),
+        entry("typed as a string", "human"),
+        entry([{"type": "text", "text": "typed as parts"}, {"type": "image"}], "human"),
+        entry("typed<system-reminder>injected</system-reminder> with a reminder", "human"),
+        entry("a sub-agent's report", "peer"),
+        entry("<task-notification>done</task-notification>", "task-notification"),
+        entry("<command-name>/rename</command-name>", "plugin"),
+        json.dumps({"type": "user", "message": {"content": "[Request interrupted by user]"}}),
+        json.dumps({"type": "user", "message": {"content": "This session is being continued"}, "isCompactSummary": True}),
+        json.dumps({"type": "assistant", "message": {"content": "the agent's words"}, "origin": {"kind": "human"}}),
     ]
     assert user_messages(lines) == ["typed as a string", "typed as parts", "typed  with a reminder"]
 
