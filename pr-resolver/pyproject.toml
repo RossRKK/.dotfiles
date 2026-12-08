@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pr-resolver"
+version = "0.1.0"
+description = "Fixes a PR's trivial failures in the background, or reports what needs a person"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+pr-resolver = "pr_resolver.__main__:main"
+
+[tool.setuptools]
+packages = ["pr_resolver"]
+
+[tool.setuptools.package-data]
+pr_resolver = ["prompts/*.md"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.basedpyright]
+typeCheckingMode = "standard"

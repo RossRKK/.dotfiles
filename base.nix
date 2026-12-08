@@ -228,6 +228,8 @@ in
     ++ [
       # agentic.nvim's Claude Code chat (plugins/agentic.lua), over ACP.
       (callPackage ./claude-agent-acp.nix { claude = config.programs.claude-code.finalPackage; })
+      # nitpick's push-and-watch resolver (config/pr_resolver.lua).
+      (callPackage ./pr-resolver { })
     ]
     ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
       # nvim's clipboard provider on Wayland, and anything else's (terminals, scripts).
