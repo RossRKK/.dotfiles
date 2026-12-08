@@ -1,4 +1,4 @@
--- Review queue (<leader>rq) and my PRs (<leader>rm): pickers over nitpick's
+-- Inbox (<leader>rq) and outbox (<leader>rm): pickers over nitpick's
 -- queue (nitpick.queue) that jump straight into a review-mode worktree tab,
 -- each row with the PR's diff size by review tier (triage.size).
 
@@ -17,7 +17,7 @@ function M.setup()
   queue.setup({ annotate = sizes })
   require("nitpick.queue_buffer").setup({
     open = function(pr, dir, list, verdict)
-      M.open(pr, dir, M.open_mode(list == "mine", verdict))
+      M.open(pr, dir, M.open_mode(list == "outbox", verdict))
     end,
     details = M.size_details,
   })
@@ -74,7 +74,7 @@ function M.open(pr, dir, mode)
     vim.notify(
       "#" .. pr.number .. " is from a fork; not supported yet",
       vim.log.levels.WARN,
-      { title = "review queue" }
+      { title = "inbox" }
     )
     return
   end
@@ -105,7 +105,7 @@ function M.open(pr, dir, mode)
               pr.head_oid:sub(1, 8)
             ),
             vim.log.levels.WARN,
-            { title = "review queue" }
+            { title = "inbox" }
           )
         end)
       end
@@ -117,7 +117,7 @@ function M.open(pr, dir, mode)
       vim.notify(
         "fetch " .. pr.head .. ": " .. err,
         vim.log.levels.ERROR,
-        { title = "review queue" }
+        { title = "inbox" }
       )
       return
     end
@@ -156,17 +156,17 @@ end
 ---@field tiers { label: string, hl: string }[]
 ---@field title string
 ---@field empty string
----@field mine boolean
+---@field outbox boolean
 
----@type table<"items"|"mine", reviewqueue.View>
+---@type table<"inbox"|"outbox", reviewqueue.View>
 local VIEWS = {
-  items = {
-    tiers = queue.TIERS,
-    title = "Review queue",
+  inbox = {
+    tiers = queue.INBOX_TIERS,
+    title = "Inbox",
     empty = "nothing needs your review",
-    mine = false,
+    outbox = false,
   },
-  mine = { tiers = queue.MINE_TIERS, title = "My PRs", empty = "you have no open PRs here", mine = true },
+  outbox = { tiers = queue.OUTBOX_TIERS, title = "Outbox", empty = "you have no open PRs here", outbox = true },
 }
 
 -- G as in lazygit, so it takes over snacks' normal-mode jump to the bottom.
@@ -174,7 +174,7 @@ local BROWSE_KEYS = {
   ["<c-o>"] = { "browse", mode = { "n", "i" }, desc = "Open PR in browser" },
   ["G"] = { "browse", mode = "n", desc = "Open PR in browser" },
 }
--- The review queue's alone: my own PRs have no turn to hand over.
+-- The inbox's alone: my own PRs have no turn to hand over.
 local MARK_KEYS = {
   ["<a-c>"] = { "mark_replied", mode = { "n", "i" }, desc = "Mark PR as replied to (its author's turn)" },
   ["<a-x>"] = { "mute", mode = { "n", "i" }, desc = "Mute PR until requested by name again" },
@@ -183,12 +183,12 @@ local MARK_KEYS = {
 local show, remark -- defined below their callers
 
 --- The picker over one of a cached entry's lists.
----@param list "items"|"mine"
+---@param list "inbox"|"outbox"
 ---@param entry nitpick.queue.Entry
 ---@param dir string
 function show(list, entry, dir)
   local view, its = VIEWS[list], entry[list]
-  local keys = view.mine and BROWSE_KEYS or vim.tbl_extend("force", {}, BROWSE_KEYS, MARK_KEYS)
+  local keys = view.outbox and BROWSE_KEYS or vim.tbl_extend("force", {}, BROWSE_KEYS, MARK_KEYS)
   if #its == 0 then
     vim.notify(view.empty, vim.log.levels.INFO, { title = view.title })
     return
@@ -261,7 +261,7 @@ function show(list, entry, dir)
         { dels .. (" "):rep(dels_w - #dels) .. "  ", "Removed" },
         { item.pr.title .. " " },
       })
-      if not view.mine then -- they're all mine: the author says nothing
+      if not view.outbox then -- they're all mine: the author says nothing
         chunks[#chunks + 1] = { "@" .. item.pr.author .. " ", "SnacksPickerComment" }
       end
       chunks[#chunks + 1] = { item.verdict.reason, "SnacksPickerComment" }
@@ -270,7 +270,7 @@ function show(list, entry, dir)
     confirm = function(picker, item)
       picker:close()
       if item then
-        M.open(item.pr, dir, M.open_mode(view.mine, item.verdict))
+        M.open(item.pr, dir, M.open_mode(view.outbox, item.verdict))
       end
     end,
     actions = {
@@ -297,7 +297,7 @@ end
 ---@param picker table
 ---@param item table?
 ---@param apply fun(dir: string, pr: nitpick.queue.PR)
----@param list "items"|"mine"
+---@param list "inbox"|"outbox"
 ---@param entry nitpick.queue.Entry
 ---@param dir string
 function remark(picker, item, apply, list, entry, dir)
@@ -309,12 +309,12 @@ function remark(picker, item, apply, list, entry, dir)
   show(list, entry, dir)
 end
 
---- <leader>rq (the review queue) / <leader>rm (my PRs) for the current repo.
+--- <leader>rq (the inbox) / <leader>rm (the outbox) for the current repo.
 --- From the cache when there is one (refreshed behind it if stale);
 --- otherwise fetched now.
----@param list? "items"|"mine" default "items"
+---@param list? "inbox"|"outbox" default "inbox"
 function M.pick(list)
-  list = list or "items"
+  list = list or "inbox"
   local title = VIEWS[list].title
   local dir = vim.fn.getcwd()
   local key = queue.key(dir)

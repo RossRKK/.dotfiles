@@ -28,7 +28,7 @@ describe("greeter.open", function()
     rq.key = function() end
     todo.FILE = todo_file
     rq.counts = function(_, list)
-      return list == "mine" and { 1, 0, 0, 0, 0 } or { 0, 2, 0, 0 }
+      return list == "outbox" and { 1, 0, 0, 0, 0 } or { 0, 2, 0, 0 }
     end
     win = vim.api.nvim_get_current_win()
   end)
@@ -123,7 +123,7 @@ describe("greeter.queue_rows", function()
 
   it("lists what is waiting on me, then on my own PRs", function()
     rq.counts = function(_, list)
-      return list == "mine" and { 1, 0, 0, 0, 0 } or { 0, 2, 0, 0 }
+      return list == "outbox" and { 1, 0, 0, 0, 0 } or { 0, 2, 0, 0 }
     end
     assert.same(
       { "\u{f4af} 2 need you   Space rq", "\u{f407} 1 to fix   Space rm" },
@@ -141,7 +141,7 @@ describe("greeter.queue_rows", function()
     rq.fetching = function()
       return true
     end
-    assert.same({ "\u{f4af} fetching the review queue\u{2026}" }, vim.tbl_map(text, greeter.queue_rows("/repo")))
+    assert.same({ "\u{f4af} fetching the inbox\u{2026}" }, vim.tbl_map(text, greeter.queue_rows("/repo")))
   end)
 end)
 
@@ -226,16 +226,16 @@ describe("greeter.queue_line", function()
   end)
 end)
 
-describe("greeter.mine_line", function()
+describe("greeter.outbox_line", function()
   it("leaves out PRs that are only waiting on reviewers", function()
-    assert.is_nil(greeter.mine_line(nil))
-    assert.is_nil(greeter.mine_line({ 0, 0, 0, 0, 5 }))
+    assert.is_nil(greeter.outbox_line(nil))
+    assert.is_nil(greeter.outbox_line({ 0, 0, 0, 0, 5 }))
   end)
 
   it("lists what's on me and what's about to land", function()
     assert.equals(
       "\u{f407} 1 to fix  \u{00b7}  4 to finish  \u{00b7}  2 in merge queue   Space rm",
-      text(greeter.mine_line({ 1, 0, 4, 2, 3 }))
+      text(greeter.outbox_line({ 1, 0, 4, 2, 3 }))
     )
   end)
 end)
@@ -261,7 +261,7 @@ describe("greeter.pr_base", function()
   end)
 
   local function queued(list, pr)
-    rq.cache["/repo"] = rq.cache["/repo"] or { items = {}, mine = {} }
+    rq.cache["/repo"] = rq.cache["/repo"] or { inbox = {}, outbox = {} }
     table.insert(rq.cache["/repo"][list], { pr = pr, verdict = {} })
   end
 
@@ -276,28 +276,28 @@ describe("greeter.pr_base", function()
   it("ignores a merged or closed PR, so triage infers instead", function()
     greeter.prs[root] =
       { branch = "feat/b", at = 0, pr = { number = 7, state = "MERGED", baseRefName = "feat/a" } }
-    queued("mine", { number = 7, head = "feat/b", base = "feat/a" })
+    queued("outbox", { number = 7, head = "feat/b", base = "feat/a" })
     assert.is_nil(greeter.pr_base(root, "feat/b"))
   end)
 
   it("trusts the greeter's 'no PR' over the queue for the same branch", function()
     greeter.prs[root] = { branch = "feat/b", at = 0, pr = false }
-    queued("items", { number = 7, head = "feat/b", base = "feat/a" })
+    queued("inbox", { number = 7, head = "feat/b", base = "feat/a" })
     assert.is_nil(greeter.pr_base(root, "feat/b"))
   end)
 
   it("falls back to the queue's lists before the greeter has fetched the branch", function()
     greeter.prs[root] =
       { branch = "other", at = 0, pr = { number = 1, state = "OPEN", baseRefName = "x" } }
-    queued("items", { number = 9, head = "theirs", base = "main" })
-    queued("mine", { number = 8, head = "feat/b", base = "feat/a" })
+    queued("inbox", { number = 9, head = "theirs", base = "main" })
+    queued("outbox", { number = 8, head = "feat/b", base = "feat/a" })
     local base, label = greeter.pr_base(root, "feat/b")
     assert.equals("feat/a", base)
     assert.equals("#8", label)
   end)
 
   it("skips fork PRs, whose branch name means nothing locally", function()
-    queued("items", { number = 9, head = "feat/b", base = "feat/a", cross_repo = true })
+    queued("inbox", { number = 9, head = "feat/b", base = "feat/a", cross_repo = true })
     assert.is_nil(greeter.pr_base(root, "feat/b"))
   end)
 
@@ -421,7 +421,7 @@ describe("greeter's PR windows", function()
       pr_buffer = package.loaded["nitpick.pr_buffer"],
       queue_buffer = package.loaded["nitpick.queue_buffer"],
     }
-    rq.cache["/repo"] = { at = 0, items = {}, mine = {} }
+    rq.cache["/repo"] = { at = 0, inbox = {}, outbox = {} }
     -- Stands in for the queue view: marks the buffer it was attached to, and draws a line.
     local attached = {}
     package.loaded["nitpick.queue_buffer"] = {

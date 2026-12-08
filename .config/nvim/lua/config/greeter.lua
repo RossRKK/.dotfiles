@@ -246,13 +246,13 @@ function M.queue_rows(root)
   local counts = rq.counts(root)
   local rows = vim.tbl_filter(function(row)
     return row ~= false
-  end, { M.queue_line(counts) or false, M.mine_line(rq.counts(root, "mine")) or false })
+  end, { M.queue_line(counts) or false, M.outbox_line(rq.counts(root, "outbox")) or false })
   if #rows > 0 then
     return rows
   end
   -- No list yet is not an empty one.
   if not counts and rq.fetching(root) then
-    return { { { "\u{f4af} fetching the review queue\u{2026}", DIM } } }
+    return { { { "\u{f4af} fetching the inbox\u{2026}", DIM } } }
   end
   return { { { "\u{f4af} nothing waiting on you", DIM } } }
 end
@@ -613,7 +613,7 @@ function M.pr_base(root, branch)
   local rq = require("nitpick.queue")
   local key = rq.key(root)
   local entry = key and rq.cache[key]
-  for _, list in ipairs({ entry and entry.items or {}, entry and entry.mine or {} }) do
+  for _, list in ipairs({ entry and entry.inbox or {}, entry and entry.outbox or {} }) do
     for _, item in ipairs(list) do
       if item.pr.head == branch and not item.pr.cross_repo and item.pr.base ~= "" then
         return item.pr.base, "#" .. item.pr.number
@@ -859,7 +859,7 @@ end
 --- reviewers (tier 5) isn't something to act on from here.
 ---@param counts integer[]? { to fix, to merge, to finish, queued, waiting }
 ---@return greeter.Chunk[]?
-function M.mine_line(counts)
+function M.outbox_line(counts)
   -- Pull request glyph (nf-oct-git_pull_request).
   return counts_line("\u{f407}", counts, {
     { "to fix", "DiagnosticError" },

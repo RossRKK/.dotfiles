@@ -9,7 +9,7 @@
 - [Code and diagnostics](#code-and-diagnostics) — `Space+c` action · `Space+rn` rename · `Space+d` diagnostics · `Space+u` undo · `:Videre`
 - [Tests and debugging](#tests-and-debugging) — `Space+T` neotest · dap debug
 - [Git](#git) — `Space+g` hunks · merge conflicts
-- [Branch review](#branch-review) — review mode · review queue · my PRs · PR comments
+- [Branch review](#branch-review) — review mode · inbox · outbox · PR comments
 - [File explorer](#file-explorer) — neo-tree keys · git glyphs · review indicators
 - [Terminal](#terminal) — side terminal · tabs
 - [Fish](#fish) — fzf.fish pickers · autopair
@@ -170,7 +170,7 @@ to it. It's a stack of windows, top to bottom:
    fills in a few seconds after the PR, once GitHub has been walked. Under it:
    state, then `Size:` when the branch changes something (the branch's diff to
    its review base, `+adds -dels`, a bar and a legend by review tier, as in the
-   review queue; binary files count no lines), author, reviewers as GitHub's Reviewers panel lists them (a shield
+   inbox; binary files count no lines), author, reviewers as GitHub's Reviewers panel lists them (a shield
    `` marks a CODEOWNERS request; `●` pending, `` commented, `✓`
    approved, `✗` changes requested; `for org/team` names the team a review was
    for), merge state and checks, each failed or running check its own row
@@ -186,8 +186,8 @@ to it. It's a stack of windows, top to bottom:
    its author), `Space+rc` comments on the PR, both in the compose box. It
    refreshes itself when the branch or HEAD moves, unless it holds unsaved
    edits. `:NitpickPr [n]` opens any PR the same way.
-2. **Review queue** — the [review queue](#review-queue-spacerq) and
-   [my PRs](#my-prs-spacerm) counts, held to their height. It doesn't depend on
+2. **Inbox** — the [inbox](#inbox-spacerq) and
+   [outbox](#outbox-spacerm) counts, held to their height. It doesn't depend on
    the branch.
 
    Without a PR, in a repo, this is the whole queue instead, taking the room
@@ -198,7 +198,7 @@ to it. It's a stack of windows, top to bottom:
    counted, so what's on you stays near the top (`Space+rq` lists them).
    `Enter` on any of a PR's lines opens it as the pickers do (a worktree tab,
    in review mode), `gx` opens it in the browser, and `Alt+c`/`Alt+x` mark a
-   review-queue PR replied or mute it. It redraws as the queue refreshes.
+   inbox PR replied or mute it. It redraws as the queue refreshes.
 3. **Todo list** — `~/todo.md`, the real file, so edit it there. It keeps a
    third of the room under the PR or the queue, and fills everything below the
    counts otherwise.
@@ -304,7 +304,7 @@ worktree's directory name until its Claude is up. A session in its standing
 role from `~/.config/claude-roles` is the whole label (`dotty`). (The
 OS window title still tracks the workspace you're _in_.)
 
-In an agent chat, a PR number (`#123`, or the number in a `…/pull/123` URL) is drawn as its banner, white on the colour that PR has in the review queue and its PR buffer. On github.com, nitpick's Tampermonkey script (`userscript/nitpick-pr-colour.user.js`) draws them as bold pills in the same colours, each a link to its PR.
+In an agent chat, a PR number (`#123`, or the number in a `…/pull/123` URL) is drawn as its banner, white on the colour that PR has in the inbox and its PR buffer. On github.com, nitpick's Tampermonkey script (`userscript/nitpick-pr-colour.user.js`) draws them as bold pills in the same colours, each a link to its PR.
 
 Opening a workspace starts **an agent chat in terminal 1**, continuing that
 directory's newest conversation (as `claude --continue` would), or a new one if
@@ -745,7 +745,7 @@ shown inline, added / changed lines highlighted — against the review base
 review mode is on; it's a mode across the current buffer's repo, applying to
 that repo's buffers until toggled off.
 
-### Review queue (Space+rq)
+### Inbox (Space+rq)
 
 `Space+rq` lists the open PRs in the current repo that actually need **your**
 review, and `Enter` opens one as a worktree tab with review mode
@@ -778,11 +778,11 @@ open tab (and when you leave review mode), so the picker opens instantly from
 that cache — its title says how old it is, and a list over a minute old is
 refreshed behind it. The greeter's queue window shows the counts
 (`1 back to you · 12 need you · 3 for your team`; PRs waiting on their authors aren't counted), and under them the
-[my PRs](#my-prs-spacerm) counts. When the branch's PR is one of yours, the
+[outbox](#outbox-spacerm) counts. When the branch's PR is one of yours, the
 greeter's stack window lists its stack (PRs targeting each other's branches;
 one row for a PR on its own) top first, down to the
 branch the bottom one targets: `◉` marks the checked-out branch's PR, each row
-shows its [my PRs](#my-prs-spacerm) tier (or `draft`) and checks (`✓` `●` `✗`),
+shows its [outbox](#outbox-spacerm) tier (or `draft`) and checks (`✓` `●` `✗`),
 and a PR forked off one lower down says `on <branch>`. It reads the same
 background fetch, so it is as fresh as `Space+rm`.
 
@@ -798,7 +798,7 @@ head, and anything where another code owner's approval already covers every
 file you could approve. A stale approval stays hidden (it still counts) unless
 you're re-requested.
 
-In the review queue picker, `Alt+c` marks a PR as replied to without
+In the inbox picker, `Alt+c` marks a PR as replied to without
 commenting (it moves to `waiting` until the author pushes, replies or
 re-requests you), and `Alt+x` mutes it until you're next requested by name (a
 team's request doesn't count). Both are kept on this machine only.
@@ -809,13 +809,13 @@ Broad teams can be excluded per repo — they then only count when you're named:
 git config --add reviewqueue.excludeTeam org/team
 ```
 
-### My PRs (Space+rm)
+### Outbox (Space+rm)
 
 The other way round: `Space+rm` lists **your** open PRs in the current repo by
 what they're waiting on. `Enter` opens the branch as a worktree
 tab, with review mode on and the PR comments shown only if there are threads
 to answer or resolve. `Ctrl+o` (or `G` in normal mode) opens the PR in the browser. It comes
-from the same background fetch as the review queue, and the greeter shows
+from the same background fetch as the inbox, and the greeter shows
 `2 to fix · 1 ready to merge · 3 to finish · 1 in merge queue` (PRs only
 waiting on reviewers aren't counted there).
 

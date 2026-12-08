@@ -40,8 +40,8 @@ describe("reviewqueue.pick", function()
     queue.cache.repo = {
       at = vim.uv.now(),
       repo = { owner = "o", name = "n" },
-      items = { { pr = pr, verdict = { tier = 1, reason = "r" } } },
-      mine = { { pr = pr, verdict = { tier = 1, reason = "r" } } },
+      inbox = { { pr = pr, verdict = { tier = 1, reason = "r" } } },
+      outbox = { { pr = pr, verdict = { tier = 1, reason = "r" } } },
     }
   end)
 
@@ -50,7 +50,7 @@ describe("reviewqueue.pick", function()
     queue.cache.repo = nil
   end)
 
-  for _, list in ipairs({ "items", "mine" }) do
+  for _, list in ipairs({ "inbox", "outbox" }) do
     it(
       ("opens the PR in the browser on normal-mode G in either window (%s)"):format(list),
       function()
@@ -67,12 +67,12 @@ describe("reviewqueue.pick", function()
   end
 
   for _, case in ipairs({ { "<a-c>", "mark_replied" }, { "<a-x>", "mute" } }) do
-    it(("hands the review queue's %s to the queue's %s, then shows the list again"):format(case[1], case[2]), function()
+    it(("hands the inbox's %s to the queue's %s, then shows the list again"):format(case[1], case[2]), function()
       local saved, marked, closed = queue[case[2]], nil, false
       queue[case[2]] = function(dir, pr)
         marked = { dir, pr.number }
       end
-      rq.pick("items")
+      rq.pick("inbox")
       local first = opts
       for _, win in ipairs({ "input", "list" }) do
         assert.same({ "n", "i" }, first.win[win].keys[case[1]].mode)
@@ -81,7 +81,7 @@ describe("reviewqueue.pick", function()
         close = function()
           closed = true
         end,
-      }, { pr = queue.cache.repo.items[1].pr })
+      }, { pr = queue.cache.repo.inbox[1].pr })
       queue[case[2]] = saved
       assert.same({ vim.fn.getcwd(), 7 }, marked)
       assert.is_true(closed)
@@ -90,15 +90,15 @@ describe("reviewqueue.pick", function()
   end
 
   it("draws each row's PR number as its pill, padded to the widest number", function()
-    queue.cache.repo.items[2] = { pr = vim.tbl_extend("force", queue.cache.repo.items[1].pr, { number = 12345 }), verdict = { tier = 1, reason = "r" } }
-    rq.pick("items")
+    queue.cache.repo.inbox[2] = { pr = vim.tbl_extend("force", queue.cache.repo.inbox[1].pr, { number = 12345 }), verdict = { tier = 1, reason = "r" } }
+    rq.pick("inbox")
     local chunks = opts.format(opts.items[1])
     assert.same(require("nitpick.pr_colour").pill(7), vim.list_slice(chunks, 2, 4))
     assert.equals("     ", chunks[5][1], "under 12345's, then a gap")
   end)
 
-  it("leaves my PRs without the review queue's marks", function()
-    rq.pick("mine")
+  it("leaves the outbox without the inbox's marks", function()
+    rq.pick("outbox")
     assert.is_nil(opts.win.input.keys["<a-c>"])
     assert.is_nil(opts.win.input.keys["<a-x>"])
   end)
@@ -126,9 +126,9 @@ describe("reviewqueue.setup's queue buffer", function()
       opened = { pr.number, dir, mode }
     end
     rq.setup()
-    given.open({ number = 8 }, "/repo", "mine", { tier = 1, reason = "", review = true })
+    given.open({ number = 8 }, "/repo", "outbox", { tier = 1, reason = "", review = true })
     assert.same({ 8, "/repo", "answer" }, opened)
-    given.open({ number = 7 }, "/repo", "items", { tier = 2, reason = "" })
+    given.open({ number = 7 }, "/repo", "inbox", { tier = 2, reason = "" })
     assert.same({ 7, "/repo", "review" }, opened)
   end)
 
