@@ -60,12 +60,17 @@ describe("formatting markdown", function()
   end)
 
   it("leaves code blocks and tables unwrapped", function()
-    local fence = { "```sh", "echo " .. long_line, "```" }
-    local tbl = { "| a | b |", "| - | - |", "| " .. long_line .. " | x |" }
-    local root = make_tree({ ["notes.md"] = vim.list_extend(vim.list_extend({}, fence), { "", unpack(tbl) }) })
-    local lines = format(root .. "/notes.md")
-    assert.same(fence, vim.list_slice(lines, 1, 3))
-    assert.same(tbl[3], lines[7])
+    local doc = {
+      "```sh",
+      "echo " .. long_line,
+      "```",
+      "",
+      "| a | b |",
+      "| - | - |",
+      "| " .. long_line .. " | x |",
+    }
+    local root = make_tree({ ["notes.md"] = doc })
+    assert.same(doc, format(root .. "/notes.md"))
   end)
 
   it("follows a project's rumdl config over the user config", function()
