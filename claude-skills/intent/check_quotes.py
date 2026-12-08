@@ -8,6 +8,7 @@ Usage: check_quotes.py <intent.md> <session id>
 """
 
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -28,7 +29,8 @@ class Piece:
 
 def main(argv: list[str]) -> int:
     intent_path, session_id = argv[1], argv[2]
-    transcript = find_transcript(Path.home() / ".claude" / "projects", session_id)
+    config_dir = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    transcript = find_transcript(config_dir / "projects", session_id)
     said = user_messages(transcript.read_text().splitlines())
     misquoted = misquoted_pieces(Path(intent_path).read_text(), said)
     for piece in misquoted:
