@@ -1,66 +1,90 @@
-"""The two agents: one attempts a fix, a fresh one confirms it is trivial. Both are headless Claude runs."""
+"""The two agents: one attempts the issue, a fresh one confirms what it decided. Both are headless Claude runs."""
 
 import json
 import subprocess
 from dataclasses import dataclass
+from enum import StrEnum
 from importlib.resources import files
 from pathlib import Path
 from typing import Any, Protocol
 
 
+class Outcome(StrEnum):
+    FIXED = "fixed"
+    NO_ACTION = "no_action"
+    NEEDS_PERSON = "needs_person"
+
+
 @dataclass(frozen=True)
 class Attempt:
-    trivial: bool
+    outcome: Outcome
     summary: str
     reply: str
+    # Why nothing needs doing, for no_action; what the next person needs, for needs_person.
     report: str
 
 
 @dataclass(frozen=True)
 class Verdict:
-    trivial: bool
+    agrees: bool
     reason: str
 
 
 class Agents(Protocol):
     def attempt(self, task: str, tree: Path) -> Attempt: ...
 
-    def confirm(self, task: str, tree: Path) -> Verdict: ...
+    def confirm_fix(self, task: str, tree: Path) -> Verdict: ...
+
+    def confirm_no_action(self, task: str, tree: Path) -> Verdict: ...
 
 
 ATTEMPT_SCHEMA = {
     "type": "object",
     "properties": {
-        "trivial": {"type": "boolean"},
+        "outcome": {"type": "string", "enum": [o.value for o in Outcome]},
         "summary": {"type": "string"},
         "reply": {"type": "string"},
         "report": {"type": "string"},
     },
-    "required": ["trivial", "summary", "reply", "report"],
+    "required": ["outcome", "summary", "reply", "report"],
     "additionalProperties": False,
 }
 
 VERDICT_SCHEMA = {
     "type": "object",
-    "properties": {"trivial": {"type": "boolean"}, "reason": {"type": "string"}},
-    "required": ["trivial", "reason"],
+    "properties": {"agrees": {"type": "boolean"}, "reason": {"type": "string"}},
+    "required": ["agrees", "reason"],
     "additionalProperties": False,
 }
 
 # The fixer edits and commits; pushing is left to the resolver, which leases the head it saw.
 FIXER_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Bash"]
 FIXER_DENIED = ["Bash(git push:*)", "Bash(gh pr:*)", "Bash(gh api:*)"]
-CONFIRMER_TOOLS = ["Read", "Glob", "Grep", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)"]
+CONFIRMER_TOOLS = [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git diff:*)",
+    "Bash(git log:*)",
+    "Bash(git show:*)",
+    "Bash(gh run view:*)",
+]
 
 
 class ClaudeAgents:
     def attempt(self, task: str, tree: Path) -> Attempt:
         answer = _claude(_prompt("attempt.md", task), tree, ATTEMPT_SCHEMA, FIXER_TOOLS, FIXER_DENIED)
-        return Attempt(bool(answer["trivial"]), str(answer["summary"]), str(answer["reply"]), str(answer["report"]))
+        return Attempt(Outcome(answer["outcome"]), str(answer["summary"]), str(answer["reply"]), str(answer["report"]))
 
-    def confirm(self, task: str, tree: Path) -> Verdict:
-        answer = _claude(_prompt("confirm.md", task), tree, VERDICT_SCHEMA, CONFIRMER_TOOLS, [])
-        return Verdict(bool(answer["trivial"]), str(answer["reason"]))
+    def confirm_fix(self, task: str, tree: Path) -> Verdict:
+        return _verdict(_claude(_prompt("confirm_fix.md", task), tree, VERDICT_SCHEMA, CONFIRMER_TOOLS, []))
+
+    def confirm_no_action(self, task: str, tree: Path) -> Verdict:
+        return _verdict(_claude(_prompt("confirm_no_action.md", task), tree, VERDICT_SCHEMA, CONFIRMER_TOOLS, []))
+
+
+def _verdict(answer: dict[str, Any]) -> Verdict:
+    return Verdict(bool(answer["agrees"]), str(answer["reason"]))
 
 
 def _prompt(name: str, task: str) -> str:

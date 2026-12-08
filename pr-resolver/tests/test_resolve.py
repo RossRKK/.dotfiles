@@ -7,14 +7,15 @@ import pytest
 from conftest import Repos, git
 
 from pr_resolver.__main__ import run
-from pr_resolver.agent import Attempt, Verdict
+from pr_resolver.agent import Attempt, Outcome, Verdict
 from pr_resolver.issue import Comment, Conflict, FailingCheck, Restack, ReviewThread
-from pr_resolver.resolution import Failed, Fixed, Reported
+from pr_resolver.resolution import Failed, Fixed, NoAction, Reported
 from pr_resolver.resolve import resolve
 from pr_resolver.workspace import HeadMoved, workspace
 
-TRIVIAL = Attempt(True, "fixed the typo", "Fixed the typo.", "")
-NOT_TRIVIAL = Attempt(False, "", "", "Needs a design decision about retries.")
+TRIVIAL = Attempt(Outcome.FIXED, "fixed the typo", "Fixed the typo.", "")
+NOT_TRIVIAL = Attempt(Outcome.NEEDS_PERSON, "", "", "Needs a design decision about retries.")
+OUTSIDE_THE_CODE = Attempt(Outcome.NO_ACTION, "", "", "The review action's OAuth token was revoked.")
 
 
 @dataclass
@@ -22,7 +23,7 @@ class FakeAgents:
     """Stands in for the two Claude runs: `work` is what the fixer does to the worktree."""
 
     attempt_result: Attempt = TRIVIAL
-    verdict: Verdict = field(default_factory=lambda: Verdict(True, "a typo"))
+    verdict: Verdict = field(default_factory=lambda: Verdict(True, "agreed"))
     work: Callable[[Path], None] = lambda tree: None
     tasks: list[str] = field(default_factory=list)
     confirmed: list[str] = field(default_factory=list)
@@ -32,7 +33,11 @@ class FakeAgents:
         self.work(tree)
         return self.attempt_result
 
-    def confirm(self, task: str, tree: Path) -> Verdict:
+    def confirm_fix(self, task: str, tree: Path) -> Verdict:
+        self.confirmed.append(task)
+        return self.verdict
+
+    def confirm_no_action(self, task: str, tree: Path) -> Verdict:
         self.confirmed.append(task)
         return self.verdict
 
@@ -79,6 +84,21 @@ def test_an_issue_the_fixer_calls_non_trivial_is_reported_without_a_second_agent
     assert agents.confirmed == []
 
 
+def test_an_issue_outside_the_code_the_second_agent_agrees_needs_no_action_is_cleared(repos: Repos):
+    issue = check(repos)
+    agents = FakeAgents(attempt_result=OUTSIDE_THE_CODE)
+    result = resolve(issue, workspace, agents)
+    assert result == NoAction("The review action's OAuth token was revoked.")
+    assert "OAuth token was revoked" in agents.confirmed[0]
+    assert repos.remote_head("feature") == issue.pr.head_oid
+
+
+def test_a_no_action_the_second_agent_disputes_is_reported(repos: Repos):
+    agents = FakeAgents(attempt_result=OUTSIDE_THE_CODE, verdict=Verdict(False, "the test really fails"))
+    result = resolve(check(repos), workspace, agents)
+    assert isinstance(result, Reported) and "the test really fails" in result.report
+
+
 def test_a_trivial_claim_without_a_commit_is_reported(repos: Repos):
     issue = check(repos)
     result = resolve(issue, workspace, FakeAgents())
@@ -119,11 +139,11 @@ def test_a_restack_after_the_pr_below_was_squash_merged_drops_its_commits(repos:
     assert git(repos.origin, "log", "--format=%s", "main..feature") == "feature on top"
 
 
-def test_a_conflict_github_reports_on_a_branch_already_on_its_base_is_reported_stale_not_pushed(repos: Repos):
+def test_a_conflict_github_reports_on_a_branch_already_on_its_base_needs_no_action(repos: Repos):
     issue = Conflict(repos.pr(stacked=True))
     agents = FakeAgents()
     result = resolve(issue, workspace, agents)
-    assert isinstance(result, Reported) and "stale" in result.report
+    assert isinstance(result, NoAction) and "stale" in result.reason
     assert repos.remote_head("feature") == issue.pr.head_oid
     assert agents.tasks == []
 
@@ -160,10 +180,11 @@ def test_a_stacked_conflict_the_fixer_resolves_and_the_second_agent_confirms_is_
     assert "rebase" in agents.tasks[0] and "+feature and main's" in agents.confirmed[0]
 
 
-def test_a_conflict_the_fixer_leaves_is_reported_and_the_rebase_abandoned(repos: Repos):
+@pytest.mark.parametrize("attempt", [NOT_TRIVIAL, OUTSIDE_THE_CODE])
+def test_a_conflict_the_fixer_leaves_is_reported_and_the_rebase_abandoned(repos: Repos, attempt: Attempt):
     conflicting_base(repos)
     issue = Conflict(repos.pr(stacked=True))
-    result = resolve(issue, workspace, FakeAgents(attempt_result=NOT_TRIVIAL))
+    result = resolve(issue, workspace, FakeAgents(attempt_result=attempt))
     assert isinstance(result, Reported)
     assert repos.remote_head("feature") == issue.pr.head_oid
 

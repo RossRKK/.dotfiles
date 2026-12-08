@@ -1,11 +1,12 @@
-"""Fix an issue when it's trivial and a second agent agrees; otherwise report it for whoever picks the PR up."""
+"""Fix an issue when it's trivial, or clear it when nothing can be done, each only when a second agent agrees;
+otherwise report it for whoever picks the PR up."""
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
-from pr_resolver.agent import Agents, Attempt
+from pr_resolver.agent import Agents, Attempt, Outcome
 from pr_resolver.issue import Conflict, FailingCheck, Issue, PullRequest, Restack, ReviewThread
-from pr_resolver.resolution import Fixed, Reported, Resolution
+from pr_resolver.resolution import Fixed, NoAction, Reported, Resolution
 from pr_resolver.workspace import Workspace
 
 REPLY_PREFIX = "claude 🤖 "
@@ -29,26 +30,42 @@ def _integrate_base(issue: Restack | Conflict, tree: Workspace, agents: Agents) 
     dropping = issue.old_base_oid if isinstance(issue, Restack) else None
     if not tree.integrate_base(rebase, dropping):
         attempt = agents.attempt(describe(issue, rebase), tree.tree)
-        if not attempt.trivial or tree.mid_integration() or not tree.clean():
+        # Conflicts git couldn't settle always need a change, so only a fix will do.
+        if attempt.outcome is not Outcome.FIXED or tree.mid_integration() or not tree.clean():
             tree.abort_integration()
             return Reported(_report(issue, attempt, None))
-        verdict = agents.confirm(_confirmation(issue, tree.diff()), tree.tree)
-        if not verdict.trivial:
+        verdict = agents.confirm_fix(_confirmation(issue, tree.diff()), tree.tree)
+        if not verdict.agrees:
             return Reported(_report(issue, attempt, verdict.reason))
     if tree.head() == issue.pr.head_oid:
-        return Reported(_already_on_base(issue))
+        return NoAction(_already_on_base(issue))
     return Fixed(tree.push(rewritten=rebase), None)
 
 
 def _fix(issue: FailingCheck | ReviewThread, tree: Workspace, agents: Agents) -> Resolution:
     attempt = agents.attempt(describe(issue, rebase=False), tree.tree)
-    if not attempt.trivial:
-        return Reported(_report(issue, attempt, None))
+    match attempt.outcome:
+        case Outcome.NEEDS_PERSON:
+            return Reported(_report(issue, attempt, None))
+        case Outcome.NO_ACTION:
+            return _no_action(issue, attempt, tree, agents)
+        case Outcome.FIXED:
+            return _push_fix(issue, attempt, tree, agents)
+
+
+def _no_action(issue: FailingCheck | ReviewThread, attempt: Attempt, tree: Workspace, agents: Agents) -> Resolution:
+    verdict = agents.confirm_no_action(f"{describe(issue, rebase=False)}\n\n{attempt.report}", tree.tree)
+    if not verdict.agrees:
+        return Reported(_report(issue, attempt, f"the fixer said no action was needed, but: {verdict.reason}"))
+    return NoAction(attempt.report)
+
+
+def _push_fix(issue: FailingCheck | ReviewThread, attempt: Attempt, tree: Workspace, agents: Agents) -> Resolution:
     if tree.head() == issue.pr.head_oid or not tree.clean():
         return Reported(_report(issue, attempt, "the fixer called it trivial but left no clean commit"))
     diff = tree.diff()
-    verdict = agents.confirm(_confirmation(issue, diff), tree.tree)
-    if not verdict.trivial:
+    verdict = agents.confirm_fix(_confirmation(issue, diff), tree.tree)
+    if not verdict.agrees:
         return Reported(_report(issue, attempt, verdict.reason, diff))
     reply = REPLY_PREFIX + attempt.reply if isinstance(issue, ReviewThread) else None
     return Fixed(tree.push(rewritten=False), reply)
@@ -77,9 +94,8 @@ def _already_on_base(issue: Restack | Conflict) -> str:
     pr = issue.pr
     return (
         f"{describe(issue, rebase=isinstance(issue, Restack) or pr.stacked)}\n\n"
-        f"Nothing to do: {pr.head_oid[:12]} already contains origin/{pr.base_ref} and merges onto it cleanly, "
-        f"so GitHub's conflict flag is stale. A new push, or changing the PR's base and back, makes GitHub "
-        f"check again."
+        f"No action needed: {pr.head_oid[:12]} already contains origin/{pr.base_ref} and merges onto it "
+        f"cleanly, so GitHub's conflict flag is stale. GitHub checks again on the next push."
     )
 
 

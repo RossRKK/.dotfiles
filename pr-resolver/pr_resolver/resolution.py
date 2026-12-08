@@ -15,11 +15,16 @@ class Reported:
 
 
 @dataclass(frozen=True)
+class NoAction:
+    reason: str
+
+
+@dataclass(frozen=True)
 class Failed:
     error: str
 
 
-type Resolution = Fixed | Reported | Failed
+type Resolution = Fixed | Reported | NoAction | Failed
 
 
 def to_wire(resolution: Resolution) -> dict[str, str]:
@@ -28,5 +33,7 @@ def to_wire(resolution: Resolution) -> dict[str, str]:
             return {"kind": "fixed", "sha": sha} | ({"reply": reply} if reply else {})
         case Reported(report):
             return {"kind": "reported", "report": report}
+        case NoAction(reason):
+            return {"kind": "no_action", "reason": reason}
         case Failed(error):
             return {"kind": "failed", "error": error}
