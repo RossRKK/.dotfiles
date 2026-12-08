@@ -90,7 +90,7 @@ def _arguments() -> argparse.Namespace:
         "--play",
         required=True,
         help="command playing 16-bit mono raw PCM from stdin at {rate} Hz, e.g. 'pw-play --rate {rate} "
-        "--channels 1 --format s16 -'",
+        "--channels 1 --format s16 -'; two run at once, one playing silence to keep the speakers awake",
     )
     parser.add_argument(
         "--echo",
