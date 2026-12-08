@@ -6,7 +6,7 @@ local assert = require("luassert")
 require("tests.helpers.plugins").add("conform.nvim")
 
 -- The repo's .config, where home-manager links rumdl/rumdl.toml from.
-local repo_config_dir = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
+local repo_xdg_config_home = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
 
 local long_line = "This line of prose runs well past the eighty column limit, so formatting it must wrap it onto two lines."
 
@@ -38,7 +38,7 @@ describe("formatting markdown", function()
 
   before_each(function()
     saved_config_home = vim.env.XDG_CONFIG_HOME
-    vim.env.XDG_CONFIG_HOME = repo_config_dir
+    vim.env.XDG_CONFIG_HOME = repo_xdg_config_home
     require("conform").setup(require("plugins.conform")[1].opts)
   end)
 

@@ -10,7 +10,7 @@
 let
   version = "0.3.8";
   # nix system -> upstream's target triple and the tarball's hash.
-  releases = {
+  tarballs_by_system = {
     x86_64-linux = {
       target = "x86_64-unknown-linux-musl";
       hash = "sha256-riesZPa7rN5z+I6fAP4/FqJkI+zQ3t6LaihNvILzt2w=";
@@ -28,14 +28,14 @@ let
       hash = "sha256-RaqSebYgmBMiTEkq/WaH051YFFz2Sd2GXEFbXPY/x6s=";
     };
   };
-  release = releases.${stdenvNoCC.hostPlatform.system};
+  host_tarball = tarballs_by_system.${stdenvNoCC.hostPlatform.system};
 in
 stdenvNoCC.mkDerivation {
   pname = "rumdl";
   inherit version;
   src = fetchurl {
-    url = "https://github.com/rvben/rumdl/releases/download/v${version}/rumdl-v${version}-${release.target}.tar.gz";
-    inherit (release) hash;
+    url = "https://github.com/rvben/rumdl/releases/download/v${version}/rumdl-v${version}-${host_tarball.target}.tar.gz";
+    inherit (host_tarball) hash;
   };
   sourceRoot = ".";
   installPhase = ''
@@ -50,7 +50,7 @@ stdenvNoCC.mkDerivation {
     homepage = "https://github.com/rvben/rumdl";
     license = lib.licenses.mit;
     mainProgram = "rumdl";
-    platforms = lib.attrNames releases;
+    platforms = lib.attrNames tarballs_by_system;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 }
