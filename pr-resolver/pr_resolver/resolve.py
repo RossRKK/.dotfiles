@@ -35,6 +35,8 @@ def _integrate_base(issue: Restack | Conflict, tree: Workspace, agents: Agents) 
         verdict = agents.confirm(_confirmation(issue, tree.diff()), tree.tree)
         if not verdict.trivial:
             return Reported(_report(issue, attempt, verdict.reason))
+    if tree.head() == issue.pr.head_oid:
+        return Reported(_already_on_base(issue))
     return Fixed(tree.push(rewritten=rebase), None)
 
 
@@ -69,6 +71,16 @@ def describe(issue: Issue, rebase: bool) -> str:
                 f"{header}\nA {how} of origin/{pr.base_ref} stopped on conflicts in this worktree. "
                 f"Resolve them and finish the {how} (`git {how} --continue`), or leave it stopped if it isn't trivial."
             )
+
+
+def _already_on_base(issue: Restack | Conflict) -> str:
+    pr = issue.pr
+    return (
+        f"{describe(issue, rebase=isinstance(issue, Restack) or pr.stacked)}\n\n"
+        f"Nothing to do: {pr.head_oid[:12]} already contains origin/{pr.base_ref} and merges onto it cleanly, "
+        f"so GitHub's conflict flag is stale. A new push, or changing the PR's base and back, makes GitHub "
+        f"check again."
+    )
 
 
 def _confirmation(issue: Issue, diff: str) -> str:

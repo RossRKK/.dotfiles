@@ -119,6 +119,15 @@ def test_a_restack_after_the_pr_below_was_squash_merged_drops_its_commits(repos:
     assert git(repos.origin, "log", "--format=%s", "main..feature") == "feature on top"
 
 
+def test_a_conflict_github_reports_on_a_branch_already_on_its_base_is_reported_stale_not_pushed(repos: Repos):
+    issue = Conflict(repos.pr(stacked=True))
+    agents = FakeAgents()
+    result = resolve(issue, workspace, agents)
+    assert isinstance(result, Reported) and "stale" in result.report
+    assert repos.remote_head("feature") == issue.pr.head_oid
+    assert agents.tasks == []
+
+
 def test_a_conflict_off_a_stack_is_merged_not_rewritten(repos: Repos):
     git(repos.others, "switch", "--quiet", "main")
     base = repos.commit(repos.others, "other.txt", "elsewhere\n", "main moves on")
