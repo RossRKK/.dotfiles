@@ -37,19 +37,6 @@ that are no longer needed should be renamed to have the prefix
 You should always enumerate and read all files you plan on changing before
 making any edits.
 
-INTENT files are intended to capture my (or the author's when reviewing)
-intention for a feature. It is a non-exhaustive spec for a feature and a
-definition of what is out of scope or deferred. Flag when an INTENT is out of
-date with the live design or implementation. Update INTENT files with my words
-verbatim when possible, otherwise rephrase my answers to clarifying questions
-and follow ups only enough as is required to make sense in the INTENT.
-
-If I write an message describing my intention for a change you write it verbatim
-into a new intent file with the name `INTENT-description-of-change.md`. If you
-ask clarifying questions during the conversation write the questions and my
-verbatim (or minimally reworded) answers into a matching `INTENT` file. Don't
-commit the `INTENT` file and flag it for me to review and commit.
-
 # Environment
 
 This is nixos (at work on WSL). That means you can install new tools using
