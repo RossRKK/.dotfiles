@@ -180,6 +180,15 @@ describe("voice mode", function()
     assert.same({ "Done.", "The tests pass" }, spoken())
   end)
 
+  it("reads the last sentence of the text so far once the reply turns to a tool, and goes on afterwards", function()
+    voice.toggle_reading(1)
+    voice.reply(1, "Found it. Fixing now.")
+    voice.reply_ended(1)
+    voice.reply(1, "Fixed. ")
+
+    assert.same({ "Found it.", "Fixing now.", "Fixed." }, spoken())
+  end)
+
   it("says words Piper would get wrong as they should sound", function()
     voice.toggle_reading(1)
     voice.reply(1, "Bumped nixpkgs. ")

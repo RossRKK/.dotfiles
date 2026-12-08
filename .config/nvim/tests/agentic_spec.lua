@@ -135,7 +135,7 @@ describe("agentic's hooks under this config", function()
 
   local hooks = require("plugins.agentic")[1].opts.hooks
 
-  it("give voice mode the text of the agent's reply, not its thoughts or tool calls", function()
+  it("give voice mode the text of the agent's reply, not its thoughts or tool calls, which end the text so far", function()
     local function update(kind, content)
       hooks.on_session_update({ session_key = 3, update = { sessionUpdate = kind, content = content } })
     end
@@ -143,7 +143,7 @@ describe("agentic's hooks under this config", function()
     update("agent_thought_chunk", { type = "text", text = "Hmm." })
     update("tool_call", nil)
 
-    assert.same({ { "reply", 3, "Done." } }, calls)
+    assert.same({ { "reply", 3, "Done." }, { "reply_ended", 3 }, { "reply_ended", 3 } }, calls)
   end)
 
   it("tell voice mode when a reply ends, a prompt goes and permission is asked", function()

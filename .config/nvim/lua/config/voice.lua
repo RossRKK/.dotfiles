@@ -119,7 +119,8 @@ function M.reply(key, text)
   end
 end
 
---- Chat `key`'s reply has ended; the rest of it is read aloud.
+--- Chat `key`'s reply has stopped streaming text, at its end or to think or call a tool; what is
+--- left of the text is read aloud, as no space after its last stop will come to end it.
 ---@param key integer
 function M.reply_ended(key)
   if reading_aloud == key and daemon then

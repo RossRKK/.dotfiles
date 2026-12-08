@@ -50,6 +50,8 @@ return {
           local update = data.update
           if update.sessionUpdate == "agent_message_chunk" and update.content and update.content.type == "text" then
             require("config.voice").reply(data.session_key, update.content.text)
+          else
+            require("config.voice").reply_ended(data.session_key)
           end
         end,
         on_response_complete = function(data)
