@@ -95,3 +95,11 @@ def test_the_silent_stream_plays_zeros_until_stopped(tmp_path):
     stream.stop()
 
     assert got == [bytes(64)]
+
+
+def test_a_silent_stream_whose_player_cannot_start_logs_it_and_carries_on(tmp_path, caplog):
+    stream = SilentStream([str(tmp_path / "no-such-player")])
+    stream.start()
+    stream.stop()
+
+    assert "silence player didn't start" in caplog.text

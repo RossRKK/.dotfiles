@@ -64,13 +64,19 @@ class SilentStream:
 
     def start(self) -> None:
         assert self._player is None
-        self._player = subprocess.Popen(
-            self._player_command, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0
-        )
+        try:
+            self._player = subprocess.Popen(
+                self._player_command, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0
+            )
+        except OSError:
+            # Keeping the speakers awake is a nicety: it mustn't take listening down with it.
+            log.exception("silence player didn't start")
+            return
         threading.Thread(target=_feed, args=(self._player,), daemon=True).start()
 
     def stop(self) -> None:
-        assert self._player is not None
+        if self._player is None:
+            return
         if self._player.poll() is not None:
             log.warning("silence player exited %d", self._player.returncode)
         self._player.kill()
