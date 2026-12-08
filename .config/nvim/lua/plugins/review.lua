@@ -47,9 +47,14 @@ return {
           return require("config.greeter").pr_header(pr)
         end,
       })
-      -- The review queue refreshes in the background, so <leader>rq opens at once
-      -- and the greeter can show what's waiting.
-      require("util.reviewqueue").setup()
+      -- The inbox refreshes in the background, so <leader>rq opens at once and the greeter
+      -- can show what's waiting; with pr-resolver installed, the outbox's issues go to it.
+      local resolver = require("config.pr_resolver")
+      local watching = vim.fn.executable("pr-resolver") == 1
+      require("util.reviewqueue").setup({
+        resolver = watching and resolver.resolve or nil,
+        hand_off = resolver.hand_off,
+      })
     end,
   },
 }

@@ -13,13 +13,16 @@ local sizes -- defined below its caller
 
 --- Start nitpick's background refresh, sizing each listed PR as it lands, and
 --- have its queue buffer open a PR as the pickers do, with its size.
-function M.setup()
-  queue.setup({ annotate = sizes })
+---@param opts? { resolver?: nitpick.resolver.Resolver, hand_off?: fun(pr: nitpick.resolver.PR, reports: nitpick.resolver.Report[]) }
+function M.setup(opts)
+  opts = opts or {}
+  queue.setup({ annotate = sizes, resolver = opts.resolver })
   require("nitpick.queue_buffer").setup({
     open = function(pr, dir, list, verdict)
       M.open(pr, dir, M.open_mode(list == "outbox", verdict))
     end,
     details = M.size_details,
+    hand_off = opts.hand_off,
   })
 end
 
