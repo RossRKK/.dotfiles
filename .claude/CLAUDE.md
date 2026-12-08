@@ -108,6 +108,7 @@ comment or a conversation -- add a one-line entry here with a short why.
   fields are the exception (AIP-149).
 - Parse at the boundary: wire types don't leak into decision code.
 - Don't store what can be derived.
+- Names say what something is for, not its type or jargon.
 - No drive-by changes: formatting churn, unrelated refactors, or design-doc
   edits inside a code PR.
 - Never commit generated files (lockfiles excepted).
