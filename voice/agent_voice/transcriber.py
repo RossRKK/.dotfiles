@@ -59,12 +59,11 @@ def encoder_window(seconds: float) -> int:
     return stepped if stepped < WINDOW_POSITIONS else 0
 
 
-def start_whisper_server(binary: str, model: Path, threads: int) -> tuple[subprocess.Popen[bytes], WhisperServer]:
+def start_whisper_server(binary: str, model: Path) -> tuple[subprocess.Popen[bytes], WhisperServer]:
     """Run whisper-server with `model` on a free local port, returning once it accepts connections."""
     port = _free_port()
     process = subprocess.Popen(
-        [binary, "--model", str(model), "--host", "127.0.0.1", "--port", str(port), "--no-timestamps"]
-        + ["--threads", str(threads)],
+        [binary, "--model", str(model), "--host", "127.0.0.1", "--port", str(port), "--no-timestamps"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
