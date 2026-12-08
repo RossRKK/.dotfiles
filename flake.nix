@@ -127,6 +127,12 @@
           nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.fonttools ])) ];
         } "python3 -I ${./checks/glyph-coverage.py} '✓✔✗◻◼☐☑↵⏳⌛' ${pkgs.callPackage ./0xproto-upright.nix { }}/share/fonts/truetype/NerdFonts/0xProto/0xProtoNerdFontMono-Regular.ttf ${pkgs.callPackage ./symbol-fallback-fonts.nix { }}/share/fonts/*/* && touch $out";
 
+      checks.x86_64-linux.intent-check-quotes =
+        let pkgs = pkgsLinux "x86_64-linux"; in
+        pkgs.runCommand "intent-check-quotes" {
+          nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pytest ])) ];
+        } "pytest -q -p no:cacheprovider ${./claude-skills/intent}/tests && touch $out";
+
       homeConfigurations."rossrkk@personal" = home-manager.lib.homeManagerConfiguration {
         pkgs = pkgsLinux "x86_64-linux";
         modules = [
