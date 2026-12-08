@@ -1,4 +1,4 @@
-### Harvest intent
+### The /intent skill
 
 This intent is NON-EXHAUSTIVE.
 

@@ -48,7 +48,7 @@ def find_transcript(projects_dir: Path, session_id: str) -> Path:
 def misquoted_pieces(intent: str, said: list[str]) -> list[Piece]:
     # A separator no message contains, so a piece can't match across two.
     corpus = "\0".join(normalise(message) for message in said)
-    return [piece for piece in unbracketed_pieces(intent) if not said_whole(piece.text, corpus)]
+    return [piece for piece in quoted_pieces(intent) if not said_whole(piece.text, corpus)]
 
 
 def said_whole(text: str, corpus: str) -> bool:
@@ -69,21 +69,21 @@ def user_messages(transcript_lines: list[str]) -> list[str]:
     return messages
 
 
-def unbracketed_pieces(intent: str) -> list[Piece]:
+def quoted_pieces(intent: str) -> list[Piece]:
     """Each stretch of the intent between edits, list items and paragraphs."""
     pieces = []
-    for first_line, block in blocks(intent):
+    for first_line, block in paragraphs_and_items(intent):
         # A bracket keeps its newlines, so the line numbers after it stay right.
         marked = re.sub(r"\[[^\]]*\]", lambda m: "\0" + "\n" * m.group().count("\n"), block)
         for run in re.finditer(r"[^\0…]+", marked.replace("...", "…")):
             text = normalise(run.group()).strip(" .,;:")
             if re.search(r"\w", text):
-                words_start = run.start() + len(run.group()) - len(run.group().lstrip())
-                pieces.append(Piece(first_line + marked.count("\n", 0, words_start), text))
+                first_word_offset = run.start() + len(run.group()) - len(run.group().lstrip())
+                pieces.append(Piece(first_line + marked.count("\n", 0, first_word_offset), text))
     return pieces
 
 
-def blocks(intent: str) -> list[tuple[int, str]]:
+def paragraphs_and_items(intent: str) -> list[tuple[int, str]]:
     """Paragraphs and list items, each with its first line; structure lines dropped."""
     found: list[tuple[int, list[str]]] = []
     in_block = False
