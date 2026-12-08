@@ -1,6 +1,6 @@
 ---
 name: post-process
-description: Post-process a finished change with reviewers who never saw it being written - a code review for bugs and quality, a cheap model saying what every new name and comment means, a comment review, and mutation testing when asked - then apply what they find, renaming every misread name and rewriting every misread comment. Use once a change's implementation and design are complete and committed, before opening or updating its PR, or when asked to "post-process", "polish" or "clean up" a change.
+description: Post-process a finished change with reviewers who never saw it being written - a check that it meets its INTENT file (writing one from the discussion first if there is none), a code review for bugs and quality, a cheap model saying what every new name and comment means, a comment review, and mutation testing when asked - then apply what they find, renaming every misread name and rewriting every misread comment. Use once a change's implementation and design are complete and committed, before opening or updating its PR, or when asked to "post-process", "polish" or "clean up" a change.
 ---
 
 # Post-process a change
@@ -18,6 +18,14 @@ they find.
 - Everything must be committed and the test suite green before starting. A red
   baseline makes the review and mutation testing meaningless: stop and say so.
 
+## Find the intent
+
+The intent is the `UNIMPLEMENTED-INTENT-<topic>.md` or `INTENT-<topic>.md` in an
+`intents/` directory that the change adds, edits, or is about. If there is
+none and this session discussed the design, write one with the `intent` skill
+and commit it before pinning the change. If there is none and no discussion to
+quote, go on without one and say so in the report.
+
 ## Send the reviewers
 
 Start them in one message so they run in parallel. None of them edits the
@@ -27,6 +35,8 @@ change; each reports back. Each is its own agent type, so pass it as
 - `post-process-review`: bugs and code quality.
 - `post-process-reader`: says what each new name and comment means.
 - `post-process-comments`: the comment rule.
+- `post-process-intent`: whether the change meets its intent, when there is
+  one.
 - `post-process-mutation`: only when the user asks for mutation testing. It
   takes much longer and runs the suite many times.
 
@@ -36,7 +46,8 @@ The prompt for each agent is exactly:
 The change under review is <base sha>..HEAD in <repo path>.
 ```
 
-Add nothing else: no summary of the change, what it's for, or how it works.
+For `post-process-intent`, add a second line, `The intent is <path>.` Add
+nothing else: no summary of the change, what it's for, or how it works.
 That context is what the reviewers must not have. Never use a `fork` agent.
 
 ## Apply the findings
@@ -59,8 +70,13 @@ full suite before each commit:
    to the report instead. One mechanical commit listing old → new.
 4. **Comment fixes** from the comments reviewer, and a rewrite of every
    comment the reader misread by the same test as names.
+5. **The intent's rename.** Fix each unmet requirement the intent reviewer
+   found as a review fix, or report it. Once every requirement is met or
+   deferred, `git mv` the intent from `UNIMPLEMENTED-INTENT-` to `INTENT-` in a
+   commit of its own. Never edit the intent to match the code: report where it
+   is out of date.
 
 ## Report
 
 List each commit, then everything left undone: review findings for the user,
-mutants left alive, names and comments kept, each with why.
+unmet requirements of the intent and where it is out of date, mutants left alive, names and comments kept, each with why.
