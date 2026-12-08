@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from agent_voice.transcriber import WhisperServer
+from agent_voice.transcriber import WhisperServer, encoder_window
 
 
 class FakeWhisper(BaseHTTPRequestHandler):
@@ -55,6 +55,22 @@ def test_transcribe_posts_the_audio_as_wav_with_the_vocabulary_as_prompt(whisper
     assert request["path"] == "/inference"
     assert request["parts"]["prompt"] == b"fishmonger agentic"
     assert request["parts"]["temperature"] == b"0.0"
+    assert request["parts"]["audio_ctx"] == b"256"
     with wave.open(io.BytesIO(request["parts"]["file"])) as wav:
         assert (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) == (16_000, 1, 2)
         assert wav.readframes(wav.getnframes()) == audio
+
+
+@pytest.mark.parametrize(
+    ("seconds", "window"),
+    [
+        (0.1, 256),  # the smallest step covers a short utterance
+        (4.62, 256),  # 4.62 s and its margin fill 256 positions exactly
+        (4.63, 512),  # a little more takes the next step
+        (24.9, 1280),
+        (25.5, 0),  # a step past 1500 positions is the whole window
+        (60.0, 0),  # longer than whisper's window: the whole one
+    ],
+)
+def test_encoder_window_covers_the_audio_and_its_margin_in_steps(seconds, window):
+    assert encoder_window(seconds) == window

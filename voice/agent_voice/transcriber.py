@@ -3,6 +3,7 @@
 import io
 import json
 import logging
+import math
 import socket
 import subprocess
 import time
@@ -19,6 +20,14 @@ log = logging.getLogger(__name__)
 # Loading large-v3-turbo onto a GPU takes seconds; on a CPU, longer.
 READY_TIMEOUT_SECONDS = 120
 
+# Whisper's encoder reads 30 s of audio as 1500 positions, padding shorter audio with silence.
+WINDOW_POSITIONS = 1500
+POSITIONS_PER_SECOND = WINDOW_POSITIONS / 30
+# Each window size whisper.cpp hasn't run yet costs a graph rebuild, so sizes come in a few steps.
+WINDOW_STEP_POSITIONS = 256
+# Kept past the audio's end, so the encoder sees where speech stops.
+WINDOW_MARGIN_SECONDS = 0.5
+
 
 @dataclass(frozen=True)
 class WhisperServer:
@@ -32,6 +41,8 @@ class WhisperServer:
             "no_timestamps": "true",
             # Whisper reads the prompt as preceding text, so names in it are spelled the same way.
             "prompt": vocabulary,
+            # Encoding only the window the audio needs, not 30 s, is most of a short utterance's time.
+            "audio_ctx": str(encoder_window(len(audio) // 2 / SAMPLE_RATE)),
         }
         body, content_type = _multipart(fields, ("file", "speech.wav", _wav(audio)))
         request = urllib.request.Request(
@@ -39,6 +50,13 @@ class WhisperServer:
         )
         with urllib.request.urlopen(request) as response:
             return json.load(response)["text"].strip()
+
+
+def encoder_window(seconds: float) -> int:
+    """whisper.cpp's audio_ctx for `seconds` of audio: the positions it covers, 0 for the whole window."""
+    needed = math.ceil((seconds + WINDOW_MARGIN_SECONDS) * POSITIONS_PER_SECOND)
+    stepped = math.ceil(needed / WINDOW_STEP_POSITIONS) * WINDOW_STEP_POSITIONS
+    return stepped if stepped < WINDOW_POSITIONS else 0
 
 
 def start_whisper_server(binary: str, model: Path) -> tuple[subprocess.Popen[bytes], WhisperServer]:
