@@ -44,7 +44,11 @@ PARSED = PullRequest("me", "thing", 7, "feature", "abc", "main", False, "/repo")
             ReviewThread(PARSED, "T1", "a.py", 3, (Comment("rev", "typo"),)),
         ),
         ({"kind": "conflict", "pr": PR, "id": "conflict"}, Conflict(PARSED)),
-        ({"kind": "restack", "pr": PR, "id": "restack", "base_oid": "def"}, Restack(PARSED, "def")),
+        ({"kind": "restack", "pr": PR, "id": "restack", "base_oid": "def"}, Restack(PARSED, "def", None)),
+        (
+            {"kind": "restack", "pr": PR, "id": "restack", "base_oid": "def", "old_base_oid": "fed"},
+            Restack(PARSED, "def", "fed"),
+        ),
     ],
 )
 def test_each_kind_of_issue_parses(raw, issue):

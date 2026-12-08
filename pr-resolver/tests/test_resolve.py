@@ -93,12 +93,30 @@ def test_a_restack_that_rebases_cleanly_force_pushes_over_the_seen_head_without_
     git(repos.others, "switch", "--quiet", "main")
     base = repos.commit(repos.others, "other.txt", "below\n", "the PR below moves on")
     git(repos.others, "push", "--quiet", "origin", "main")
-    issue = Restack(repos.pr(stacked=True), base)
+    issue = Restack(repos.pr(stacked=True), base, None)
     agents = FakeAgents()
     result = resolve(issue, workspace, agents)
     assert result == Fixed(repos.remote_head("feature"), None)
     assert git(repos.origin, "rev-parse", "feature^") == base
     assert agents.tasks == []
+
+
+def test_a_restack_after_the_pr_below_was_squash_merged_drops_its_commits(repos: Repos):
+    git(repos.others, "switch", "--quiet", "-c", "below", "main")
+    below = repos.commit(repos.others, "code.txt", "one\nTWO\nthree\n", "the PR below")
+    git(repos.others, "push", "--quiet", "origin", "below")
+    git(repos.others, "switch", "--quiet", "-C", "feature", "below")
+    repos.commit(repos.others, "feature.txt", "feature\n", "feature on top")
+    git(repos.others, "push", "--quiet", "--force", "origin", "feature")
+    git(repos.others, "switch", "--quiet", "main")
+    repos.commit(repos.others, "code.txt", "one\nTWO\nthree\n", "the PR below, squashed")
+    repos.commit(repos.others, "code.txt", "one\nTWO\nthree\nfour\n", "main moves on over it")
+    git(repos.others, "push", "--quiet", "origin", "main")
+    issue = Restack(repos.pr(), repos.remote_head("main"), below)
+    agents = FakeAgents()
+    result = resolve(issue, workspace, agents)
+    assert isinstance(result, Fixed) and agents.tasks == []
+    assert git(repos.origin, "log", "--format=%s", "main..feature") == "feature on top"
 
 
 def test_a_conflict_off_a_stack_is_merged_not_rewritten(repos: Repos):
@@ -162,7 +180,7 @@ def test_a_rewrite_never_overwrites_a_push_made_while_it_worked(repos: Repos):
     git(repos.others, "switch", "--quiet", "main")
     repos.commit(repos.others, "other.txt", "below\n", "the PR below moves on")
     git(repos.others, "push", "--quiet", "origin", "main")
-    issue = Restack(repos.pr(stacked=True), "unused")
+    issue = Restack(repos.pr(stacked=True), "unused", None)
 
     def racing_open(pr):
         manager = workspace(pr)

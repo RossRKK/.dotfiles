@@ -25,7 +25,9 @@ def resolve(issue: Issue, open_workspace: OpenWorkspace, agents: Agents) -> Reso
 def _integrate_base(issue: Restack | Conflict, tree: Workspace, agents: Agents) -> Resolution:
     # A stack's PRs are rebased onto the one below; elsewhere a merge keeps the pushed history.
     rebase = isinstance(issue, Restack) or issue.pr.stacked
-    if not tree.integrate_base(rebase):
+    # A squash-merged PR below leaves its own commits in this one, to drop rather than replay.
+    dropping = issue.old_base_oid if isinstance(issue, Restack) else None
+    if not tree.integrate_base(rebase, dropping):
         attempt = agents.attempt(describe(issue, rebase), tree.tree)
         if not attempt.trivial or tree.mid_integration() or not tree.clean():
             tree.abort_integration()

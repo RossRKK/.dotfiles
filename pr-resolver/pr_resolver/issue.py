@@ -51,6 +51,8 @@ class Conflict:
 class Restack:
     pr: PullRequest
     base_oid: str
+    # The merged PR below's last head, which this PR still carries after GitHub retargeted it.
+    old_base_oid: str | None
 
 
 type Issue = FailingCheck | ReviewThread | Conflict | Restack
@@ -76,7 +78,7 @@ def parse_issue(raw: Any) -> Issue:
         case "conflict":
             return Conflict(pr)
         case "restack":
-            return Restack(pr, _string(issue, "base_oid"))
+            return Restack(pr, _string(issue, "base_oid"), _optional(issue, "old_base_oid", str))
         case kind:
             raise IssueError(f"unknown issue kind {kind!r}")
 

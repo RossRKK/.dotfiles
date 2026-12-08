@@ -35,10 +35,15 @@ class Workspace:
     tree: Path
     pr: PullRequest
 
-    def integrate_base(self, rebase: bool) -> bool:
-        """Bring the base in by rebase or merge; False leaves it stopped on conflicts for someone to resolve."""
+    def integrate_base(self, rebase: bool, dropping: str | None) -> bool:
+        """Bring the base in by rebase or merge, `dropping` the commits up to it; False leaves it stopped on conflicts."""
         base = f"refs/remotes/origin/{self.pr.base_ref}"
-        command = ["rebase", base] if rebase else ["merge", "--no-edit", base]
+        if not rebase:
+            command = ["merge", "--no-edit", base]
+        elif dropping:
+            command = ["rebase", "--onto", base, dropping]
+        else:
+            command = ["rebase", base]
         return _run(self.tree, *command).returncode == 0
 
     def mid_integration(self) -> bool:
