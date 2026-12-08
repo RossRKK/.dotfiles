@@ -169,7 +169,6 @@ describe("agentic sub-agent colours", function()
   end)
 
   after_each(function()
-    require("config.agent_chat").setup({ claude_agents = { vim.fn.expand("~/.claude/agents") } })
     vim.fn.delete(agents, "rf")
   end)
 
