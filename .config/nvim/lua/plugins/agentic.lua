@@ -16,6 +16,10 @@ return {
       agent_name = function(session_id)
         return require("config.agent_chat").agent_name(session_id)
       end,
+      -- A sub-agent's block takes the colour its definition declares, as in Claude Code's own UI.
+      subagent_color = function(agent_type)
+        return require("config.agent_chat").subagent_colour(agent_type)
+      end,
       -- A session /new or /resume starts is a fishmonger tab too, not agentic's own window.
       host_replacement = function(target, source, replaces_source)
         return require("config.agent_chat").host_replacement(target, source, replaces_source)

@@ -4,14 +4,17 @@
 
 local M = {}
 
+local claude_agents = require("util.claude_agents")
 local claude_session = require("util.claude_session")
 
 ---@class agent_chat.Options
 ---@field claude_sessions string Claude's live-session records (util/claude_session.lua)
 ---@field claude_projects string Claude's projects directory, holding each session's transcript
+---@field claude_agents string[] Claude's agent definitions, highest precedence first (util/claude_agents.lua)
 local options = {
   claude_sessions = vim.fn.expand("~/.claude/sessions"),
   claude_projects = vim.fn.expand("~/.claude/projects"),
+  claude_agents = { vim.fn.expand("~/.claude/agents") },
 }
 
 ---@param opts agent_chat.Options
@@ -486,6 +489,13 @@ function M.agent_colour(session_id)
   end
   return record.colour
     or (record.transcript and claude_session.recorded_colours({ record.transcript })[record.transcript])
+end
+
+--- The colour a sub-agent of type `agent_type` declares in its definition, as Claude Code's own UI shows it, or nil.
+---@param agent_type string
+---@return string?
+function M.subagent_colour(agent_type)
+  return claude_agents.colour(options.claude_agents, agent_type)
 end
 
 --- The status record of the Claude behind ACP session `session_id`, or nil: the one naming

@@ -157,3 +157,28 @@ describe("agentic's hooks under this config", function()
     )
   end)
 end)
+
+describe("agentic sub-agent colours", function()
+  local agents
+
+  before_each(function()
+    agents = vim.fn.tempname()
+    vim.fn.mkdir(agents, "p")
+    require("config.agent_chat").setup({ claude_agents = { agents } })
+    require("agentic").setup(require("plugins.agentic")[1].opts)
+  end)
+
+  after_each(function()
+    require("config.agent_chat").setup({ claude_agents = { vim.fn.expand("~/.claude/agents") } })
+    vim.fn.delete(agents, "rf")
+  end)
+
+  it("take the colour the agent's definition declares", function()
+    vim.fn.writefile({ "---", "name: reviewer", "color: green", "---" }, agents .. "/reviewer.md")
+    assert.equals("green", require("agentic.config").subagent_color("reviewer"))
+  end)
+
+  it("leave an agent without a definition to agentic's own colour", function()
+    assert.is_nil(require("agentic.config").subagent_color("general-purpose"))
+  end)
+end)
