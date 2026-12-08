@@ -1,5 +1,5 @@
 # pr-resolver: nitpick's push-and-watch resolver. Given a PR's failing check, review
-# thread, conflict or restack, it fixes what's trivial in a throwaway worktree and
+# thread, top-level comment, conflict or restack, it fixes what's trivial in a throwaway worktree and
 # reports the rest. Runs the claude, git and gh on the user's PATH.
 {
   lib,

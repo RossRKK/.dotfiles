@@ -1,17 +1,28 @@
 """Fix an issue when it's trivial, or clear it when nothing can be done, each only when a second agent agrees;
 otherwise report it for whoever picks the PR up."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 
 from pr_resolver.agent import Agents, Attempt, Outcome
-from pr_resolver.issue import Conflict, FailingCheck, Issue, PullRequest, Restack, ReviewThread
+from pr_resolver.issue import (
+    Comment,
+    Conflict,
+    FailingCheck,
+    Issue,
+    PullRequest,
+    Restack,
+    ReviewThread,
+    TopLevelComment,
+)
 from pr_resolver.resolution import Fixed, NoAction, Reported, Resolution
 from pr_resolver.workspace import Workspace
 
 REPLY_PREFIX = "claude 🤖 "
 
 type OpenWorkspace = Callable[[PullRequest], AbstractContextManager[Workspace]]
+# An issue a commit on top of the PR's head fixes, if anything does.
+type Fixable = FailingCheck | ReviewThread | TopLevelComment
 
 
 def resolve(issue: Issue, open_workspace: OpenWorkspace, agents: Agents) -> Resolution:
@@ -19,7 +30,7 @@ def resolve(issue: Issue, open_workspace: OpenWorkspace, agents: Agents) -> Reso
         match issue:
             case Restack() | Conflict():
                 return _integrate_base(issue, tree, agents)
-            case FailingCheck() | ReviewThread():
+            case FailingCheck() | ReviewThread() | TopLevelComment():
                 return _fix(issue, tree, agents)
 
 
@@ -42,7 +53,7 @@ def _integrate_base(issue: Restack | Conflict, tree: Workspace, agents: Agents) 
     return Fixed(tree.push(rewritten=rebase), None)
 
 
-def _fix(issue: FailingCheck | ReviewThread, tree: Workspace, agents: Agents) -> Resolution:
+def _fix(issue: Fixable, tree: Workspace, agents: Agents) -> Resolution:
     attempt = agents.attempt(describe(issue, rebase=False), tree.tree)
     match attempt.outcome:
         case Outcome.NEEDS_PERSON:
@@ -53,21 +64,21 @@ def _fix(issue: FailingCheck | ReviewThread, tree: Workspace, agents: Agents) ->
             return _push_fix(issue, attempt, tree, agents)
 
 
-def _no_action(issue: FailingCheck | ReviewThread, attempt: Attempt, tree: Workspace, agents: Agents) -> Resolution:
+def _no_action(issue: Fixable, attempt: Attempt, tree: Workspace, agents: Agents) -> Resolution:
     verdict = agents.confirm_no_action(f"{describe(issue, rebase=False)}\n\n{attempt.report}", tree.tree)
     if not verdict.agrees:
         return Reported(_report(issue, attempt, f"the fixer said no action was needed, but: {verdict.reason}"))
     return NoAction(attempt.report)
 
 
-def _push_fix(issue: FailingCheck | ReviewThread, attempt: Attempt, tree: Workspace, agents: Agents) -> Resolution:
+def _push_fix(issue: Fixable, attempt: Attempt, tree: Workspace, agents: Agents) -> Resolution:
     if tree.head() == issue.pr.head_oid or not tree.clean():
         return Reported(_report(issue, attempt, "the fixer called it trivial but left no clean commit"))
     diff = tree.diff()
     verdict = agents.confirm_fix(_confirmation(issue, diff), tree.tree)
     if not verdict.agrees:
         return Reported(_report(issue, attempt, verdict.reason, diff))
-    reply = REPLY_PREFIX + attempt.reply if isinstance(issue, ReviewThread) else None
+    reply = None if isinstance(issue, FailingCheck) else REPLY_PREFIX + attempt.reply
     return Fixed(tree.push(rewritten=False), reply)
 
 
@@ -80,14 +91,23 @@ def describe(issue: Issue, rebase: bool) -> str:
             return f"{header}\nThe check {name!r} fails on {pr.head_oid}." + (f" Its run: {url}" if url else "")
         case ReviewThread(path=path, line=line, comments=comments):
             where = f" on {path}" + (f":{line}" if line else "") if path else ""
-            said = "\n\n".join(f"{c.author}:\n{c.body}" for c in comments)
-            return f"{header}\nAn unresolved review thread{where}:\n\n{said}"
+            return f"{header}\nAn unresolved review thread{where}:\n\n{_said(comments)}"
+        case TopLevelComment(comments=(first, *later)):
+            after = f"\n\nThe comments after it on the PR:\n\n{_said(later)}" if later else ""
+            return (
+                f"{header}\nA comment on the PR, not on a line of code. It may ask for nothing "
+                f"(a status summary, a bot's control) or may already have been dealt with.\n\n{_said([first])}{after}"
+            )
         case Conflict() | Restack():
             how = "rebase" if rebase else "merge"
             return (
                 f"{header}\nA {how} of origin/{pr.base_ref} stopped on conflicts in this worktree. "
                 f"Resolve them and finish the {how} (`git {how} --continue`), or leave it stopped if it isn't trivial."
             )
+
+
+def _said(comments: Sequence[Comment]) -> str:
+    return "\n\n".join(f"{c.author}:\n{c.body}" for c in comments)
 
 
 def _already_on_base(issue: Restack | Conflict) -> str:

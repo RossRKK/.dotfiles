@@ -8,6 +8,7 @@ from pr_resolver.issue import (
     PullRequest,
     Restack,
     ReviewThread,
+    TopLevelComment,
     parse_issue,
 )
 
@@ -44,6 +45,17 @@ PARSED = PullRequest("me", "thing", 7, "feature", "abc", "main", False, "/repo")
             },
             ReviewThread(PARSED, "T1", "a.py", 3, (Comment("rev", "typo"),)),
         ),
+        (
+            {
+                "kind": "comment",
+                "pr": PR,
+                "id": "comment:42:T1",
+                "comment_id": 42,
+                "subject_id": "PR_7",
+                "comments": [{"author": "claude", "body": "- [ ] stale doc"}, {"author": "pat", "body": "+1"}],
+            },
+            TopLevelComment(PARSED, (Comment("claude", "- [ ] stale doc"), Comment("pat", "+1"))),
+        ),
         ({"kind": "conflict", "pr": PR, "id": "conflict"}, Conflict(PARSED)),
         ({"kind": "restack", "pr": PR, "id": "restack", "base_oid": "def"}, Restack(PARSED, "def", None)),
         (
@@ -76,6 +88,8 @@ def test_each_kind_of_issue_parses(raw, issue):
             "comments": [{"author": "a", "body": "b"}],
         },
         {"kind": "restack", "pr": PR},
+        {"kind": "comment", "pr": PR, "id": "comment:42:T1", "comments": []},
+        {"kind": "comment", "pr": PR, "id": "comment:42:T1", "comments": ["typo"]},
     ],
 )
 def test_anything_else_is_refused(raw):

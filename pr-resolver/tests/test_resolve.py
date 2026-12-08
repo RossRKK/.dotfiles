@@ -8,7 +8,7 @@ from conftest import Repos, git
 
 from pr_resolver.__main__ import run
 from pr_resolver.agent import Attempt, Outcome, Verdict
-from pr_resolver.issue import Comment, Conflict, FailingCheck, Restack, ReviewThread
+from pr_resolver.issue import Comment, Conflict, FailingCheck, Restack, ReviewThread, TopLevelComment
 from pr_resolver.resolution import Failed, Fixed, NoAction, Reported
 from pr_resolver.resolve import resolve
 from pr_resolver.workspace import HeadMoved, workspace
@@ -67,6 +67,24 @@ def test_a_fixed_thread_gets_a_reply_signed_by_claude(repos: Repos):
     result = resolve(issue, workspace, agents)
     assert result == Fixed(repos.remote_head("feature"), "claude 🤖 Fixed the typo.")
     assert "typo here" in agents.tasks[0] and "feature.txt:1" in agents.tasks[0]
+
+
+def test_a_fixed_top_level_comment_gets_a_reply_signed_by_claude_the_fixer_seeing_what_came_after_it(repos: Repos):
+    issue = TopLevelComment(repos.pr(), (Comment("claude", "- [ ] stale doc"), Comment("pat", "agreed, please fix")))
+    agents = FakeAgents(work=fix_typo)
+    result = resolve(issue, workspace, agents)
+    assert result == Fixed(repos.remote_head("feature"), "claude 🤖 Fixed the typo.")
+    assert "stale doc" in agents.tasks[0] and "The comments after it" in agents.tasks[0]
+    assert "agreed, please fix" in agents.tasks[0]
+
+
+def test_a_top_level_comment_asking_for_nothing_is_cleared_once_the_second_agent_agrees(repos: Repos):
+    issue = TopLevelComment(repos.pr(), (Comment("mergify", "- [ ] Queue this pull request"),))
+    agents = FakeAgents(attempt_result=Attempt(Outcome.NO_ACTION, "", "", "A merge-queue control, not a review."))
+    result = resolve(issue, workspace, agents)
+    assert result == NoAction("A merge-queue control, not a review.")
+    assert "The comments after it" not in agents.tasks[0]
+    assert repos.remote_head("feature") == issue.pr.head_oid
 
 
 def test_a_fix_the_second_agent_rejects_is_reported_with_its_diff_and_not_pushed(repos: Repos):
