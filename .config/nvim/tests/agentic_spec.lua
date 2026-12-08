@@ -164,7 +164,7 @@ describe("agentic sub-agent colours", function()
   before_each(function()
     agents = vim.fn.tempname()
     vim.fn.mkdir(agents, "p")
-    require("config.agent_chat").setup({ claude_agents = { agents } })
+    require("config.agent_chat").setup({ claude_agent_dirs = { agents } })
     require("agentic").setup(require("plugins.agentic")[1].opts)
   end)
 

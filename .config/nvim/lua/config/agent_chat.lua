@@ -10,11 +10,11 @@ local claude_session = require("util.claude_session")
 ---@class agent_chat.Options
 ---@field claude_sessions string Claude's live-session records (util/claude_session.lua)
 ---@field claude_projects string Claude's projects directory, holding each session's transcript
----@field claude_agents string[] Claude's agent definitions, highest precedence first (util/claude_agents.lua)
+---@field claude_agent_dirs string[] Claude's agent definitions, highest precedence first (util/claude_agents.lua)
 local options = {
   claude_sessions = vim.fn.expand("~/.claude/sessions"),
   claude_projects = vim.fn.expand("~/.claude/projects"),
-  claude_agents = { vim.fn.expand("~/.claude/agents") },
+  claude_agent_dirs = { vim.fn.expand("~/.claude/agents") },
 }
 
 ---@param opts agent_chat.Options
@@ -495,7 +495,7 @@ end
 ---@param agent_type string
 ---@return string?
 function M.subagent_colour(agent_type)
-  return claude_agents.colour(options.claude_agents, agent_type)
+  return claude_agents.colour(options.claude_agent_dirs, agent_type)
 end
 
 --- The status record of the Claude behind ACP session `session_id`, or nil: the one naming
