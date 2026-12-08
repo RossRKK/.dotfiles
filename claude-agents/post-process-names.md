@@ -1,4 +1,14 @@
+---
+name: post-process-names
+description: Guesses what every name a change introduces means from the diff alone, so unclear names can be found. Used by the post-process skill.
+color: yellow
+model: haiku
+tools: Bash
+---
+
 # Guess the names
+
+Your prompt names the change under review as `<base>..HEAD` in a repo.
 
 You are checking whether the names in a change are clear to a reader who
 skims it. Don't edit anything and don't read beyond what this brief says.

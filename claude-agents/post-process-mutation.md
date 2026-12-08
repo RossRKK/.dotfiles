@@ -1,8 +1,17 @@
+---
+name: post-process-mutation
+description: Mutation-tests a finished change in a scratch worktree and reports the mutants its tests miss. Used by the post-process skill when mutation testing is asked for.
+color: red
+---
+
 # Mutation testing
 
+Your prompt names the change under review as `<base>..HEAD` in a repo.
+
 Find the behaviour in the change that its tests don't catch, by breaking it.
-You are in your own worktree: make breaks here, and restore every file before
-you finish. Don't write or commit tests: report.
+Never edit the repo's own working tree: `git worktree add` a detached
+worktree at HEAD under your scratchpad, make every break there, and remove it
+when you finish. Don't write or commit tests: report.
 
 1. Read `git diff <base>..HEAD` and find the repo's test command. Run the
    suite once; if it's red, stop and say so.

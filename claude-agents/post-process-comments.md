@@ -1,4 +1,13 @@
+---
+name: post-process-comments
+description: Reviews the comments a change adds or edits against the comment rule and reports fixes without editing. Used by the post-process skill.
+color: green
+disallowedTools: Edit, Write, NotebookEdit
+---
+
 # Comment review
+
+Your prompt names the change under review as `<base>..HEAD` in a repo.
 
 Review every comment the change adds or edits (`git diff <base>..HEAD`),
 including docstrings and test comments. Don't edit anything: report.

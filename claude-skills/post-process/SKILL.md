@@ -1,6 +1,6 @@
 ---
 name: post-process
-description: Post-process a finished change with reviewers who never saw it being written - a code review for bugs and quality, mutation testing of its tests, a cheap model guessing what every new name means, and a comment review - then apply what they find, renaming every misread name. Use once a change's implementation and design are complete and committed, before opening or updating its PR, or when asked to "post-process", "polish" or "clean up" a change.
+description: Post-process a finished change with reviewers who never saw it being written - a code review for bugs and quality, a cheap model guessing what every new name means, a comment review, and mutation testing when asked - then apply what they find, renaming every misread name. Use once a change's implementation and design are complete and committed, before opening or updating its PR, or when asked to "post-process", "polish" or "clean up" a change.
 ---
 
 # Post-process a change
@@ -16,24 +16,23 @@ they find.
   base (`gh pr view --json baseRefName`), else `git merge-base HEAD
   origin/<default branch>`. Use the SHA, not a branch name.
 - Everything must be committed and the test suite green before starting. A red
-  baseline makes mutation testing meaningless: stop and say so.
+  baseline makes the review and mutation testing meaningless: stop and say so.
 
 ## Send the reviewers
 
-Start all four in one message so they run in parallel. None of them edits the
-change; each reports back.
+Start them in one message so they run in parallel. None of them edits the
+change; each reports back. Each is its own agent type, so pass it as
+`subagent_type` with no `model` or `isolation`: the type sets those.
 
-| Reviewer | Agent | Brief |
-|---|---|---|
-| Code review | `general-purpose` | `steps/review.md` |
-| Mutation testing | `general-purpose`, `isolation: "worktree"` | `steps/mutation.md` |
-| Names | `general-purpose`, `model: "haiku"` | `steps/name-guess.md` |
-| Comments | `general-purpose` | `steps/comments.md` |
+- `post-process-review`: bugs and code quality.
+- `post-process-names`: guesses what each new name means.
+- `post-process-comments`: the comment rule.
+- `post-process-mutation`: only when the user asks for mutation testing. It
+  takes much longer and runs the suite many times.
 
 The prompt for each agent is exactly:
 
 ```
-Read <absolute path to this skill>/steps/<step>.md and follow it.
 The change under review is <base sha>..HEAD in <repo path>.
 ```
 
@@ -49,9 +48,9 @@ full suite before each commit:
 
 1. **Review fixes**, one commit per fix, saying what was wrong. Findings that
    need the user's intent to settle go to the report unfixed.
-2. **Tests** that kill each surviving mutant. Confirm each new test fails with
-   the mutant applied (in a scratch `git worktree`, never the working tree)
-   and passes at HEAD.
+2. **Tests** that kill each surviving mutant, when mutation testing ran. Confirm
+   each new test fails with the mutant applied (in a scratch `git worktree`,
+   never the working tree) and passes at HEAD.
 3. **Renames.** Rename every name the names reviewer got wrong, marked `don't
    know`, or marked `unsure` with a vague guess; no exceptions for names you
    find clear. The new name says what it's for, not its type or jargon, in the
