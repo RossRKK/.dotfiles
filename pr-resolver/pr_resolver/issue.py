@@ -70,7 +70,7 @@ def parse_issue(raw: Any) -> Issue:
                 raise IssueError("a thread needs its comments")
             return ReviewThread(
                 pr,
-                _string(issue, "id").removeprefix("thread:"),
+                _string(issue, "thread_id"),
                 _optional(issue, "path", str),
                 _optional(issue, "line", int),
                 tuple(Comment(_string(c, "author"), _string(c, "body")) for c in map(_comment, comments)),
