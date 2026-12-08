@@ -29,8 +29,21 @@
 
   home.packages = with pkgs; [
     # Voice mode for agent chats (config/voice.lua) through WSLg's PulseAudio, which has no
-    # echo cancelling, so the mic is muted while it speaks; no CUDA here, so whisper runs on the CPU.
-    (callPackage ../voice { soundServer = "pulseaudio"; })
+    # echo cancelling, so the mic is muted while it speaks. On the CPU whisper takes ~30 s an
+    # utterance; on the Arc GPU, reached through WSL's D3D12 by Mesa's dozen Vulkan driver, ~3 s.
+    (callPackage ../voice {
+      soundServer = "pulseaudio";
+      whisper-cpp = symlinkJoin {
+        name = "whisper-cpp-wsl-gpu";
+        paths = [ (whisper-cpp.override { vulkanSupport = true; }) ];
+        nativeBuildInputs = [ makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/whisper-server \
+            --set VK_ICD_FILENAMES ${mesa}/share/vulkan/icd.d/dzn_icd.x86_64.json \
+            --prefix LD_LIBRARY_PATH : /usr/lib/wsl/lib
+        '';
+      };
+    })
 
     ansible
     poethepoet
