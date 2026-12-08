@@ -208,11 +208,37 @@ describe("voice mode", function()
     voice.toggle_reading(1)
     voice.reply(1, "Half a sente")
     voice.prompted(1)
+    assert.same({ type = "hush" }, sent[#sent - 1])
     voice.reply(1, "New reply.")
     voice.reply_ended(1)
 
-    assert.same({ type = "hush" }, sent[#sent - 1])
     assert.same({ "New reply." }, spoken())
+  end)
+
+  local function wakes()
+    return #vim.iter(sent)
+      :filter(function(command)
+        return command.type == "wake"
+      end)
+      :totable()
+  end
+
+  it("wakes the speakers as its chat is prompted, is spoken to, or its reply goes on, not another's", function()
+    voice.toggle_reading(1)
+    voice.toggle_listening(1, "everything", words)
+    voice.prompted(1)
+    assert.equals(1, wakes())
+    voice.reply_ended(1)
+    voice.reply(1, "Thinking")
+    assert.equals(3, wakes())
+    events({ type = "state", state = "hearing" })
+    assert.equals(4, wakes())
+
+    voice.prompted(2)
+    voice.reply(2, "Elsewhere")
+    voice.toggle_listening(2, "everything", words)
+    events({ type = "state", state = "hearing" })
+    assert.equals(4, wakes())
   end)
 
   it("listening for Claude, sends only what is said to it, shows only that as heard, and hints its name", function()

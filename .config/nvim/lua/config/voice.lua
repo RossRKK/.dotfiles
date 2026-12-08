@@ -50,7 +50,7 @@ local vocabulary = function()
   return ""
 end
 
-local receive, dictate, render, ensure_daemon, stop_listening, stop_reading, show_heard, hints, heeded, speak -- defined below their callers
+local receive, dictate, render, ensure_daemon, stop_listening, stop_reading, show_heard, hints, heeded, speak, wake -- defined below their callers
 
 local heard_ns = vim.api.nvim_create_namespace("voice_heard")
 
@@ -113,6 +113,7 @@ end
 ---@param text string
 function M.reply(key, text)
   if reading_aloud == key and daemon then
+    wake()
     for _, sentence in ipairs(narration:push(text)) do
       speak(sentence)
     end
@@ -124,6 +125,7 @@ end
 ---@param key integer
 function M.reply_ended(key)
   if reading_aloud == key and daemon then
+    wake()
     for _, sentence in ipairs(narration:finish()) do
       speak(sentence)
     end
@@ -145,6 +147,7 @@ function M.prompted(key)
   if reading_aloud == key and daemon then
     daemon.send({ type = "hush" })
     narration = require("util.narration").new()
+    wake()
   end
 end
 
@@ -206,6 +209,13 @@ function speak(text)
   daemon.send({ type = "speak", text = require("util.pronunciation").respell(text) })
 end
 
+--- A reply may soon be read aloud: have the daemon wake the speakers, which a Bluetooth headset
+--- lets sleep, losing the first moment of what is said while they wake.
+function wake()
+  assert(daemon)
+  daemon.send({ type = "wake" })
+end
+
 --- The spelling hints for the transcriber: the trigger word first when it is listened for.
 ---@return string
 function hints()
@@ -235,6 +245,10 @@ function receive(event)
     -- Speech has begun: what the chat says now is what it will be transcribed against.
     if state == "hearing" and chat and daemon then
       daemon.send({ type = "listen", vocabulary = hints() })
+      -- What is said to the chat read aloud will be answered aloud.
+      if chat == reading_aloud then
+        wake()
+      end
     else
       show_heard(chat, nil)
     end
