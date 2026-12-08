@@ -1,11 +1,4 @@
-"""Check that an INTENT file says only what the user said.
-
-Every piece of the intent outside `[brackets]` and `…` must appear word for
-word in the user's messages of a Claude Code session. Prints each piece that
-doesn't, with its line, and exits 1 if there are any.
-
-Usage: check_quotes.py <intent.md> <session id>
-"""
+"""Check that an INTENT file's text outside [brackets] and … is word for word what the user typed in a session."""
 
 import json
 import os
@@ -14,7 +7,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# Lines of the intent format that are structure, not the user's words.
+# Fixed text of the intent format, not the user's words.
 NON_EXHAUSTIVE = "This intent is NON-EXHAUSTIVE."
 EDIT_KEY = "[] and … indicate claude edits"
 SCOPE_MARKERS = ("(Defer for now)", "(Defer)", "(Accept for now)")
@@ -70,12 +63,12 @@ def user_messages(transcript_lines: list[str]) -> list[str]:
 
 
 def quoted_pieces(intent: str) -> list[Piece]:
-    """Each stretch of the intent between edits, list items and paragraphs."""
     pieces = []
     for first_line, block in paragraphs_and_items(intent):
         # A bracket keeps its newlines, so the line numbers after it stay right.
         marked = re.sub(r"\[[^\]]*\]", lambda m: "\0" + "\n" * m.group().count("\n"), block)
         for run in re.finditer(r"[^\0…]+", marked.replace("...", "…")):
+            # A quote cut mid-sentence may end in punctuation the user didn't type there.
             text = normalise(run.group()).strip(" .,;:")
             if re.search(r"\w", text):
                 first_word_offset = run.start() + len(run.group()) - len(run.group().lstrip())
@@ -84,7 +77,6 @@ def quoted_pieces(intent: str) -> list[Piece]:
 
 
 def paragraphs_and_items(intent: str) -> list[tuple[int, str]]:
-    """Paragraphs and list items, each with its first line; structure lines dropped."""
     found: list[tuple[int, list[str]]] = []
     in_block = False
     for number, line in enumerate(intent.splitlines(), start=1):
