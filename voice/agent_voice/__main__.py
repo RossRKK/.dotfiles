@@ -5,6 +5,7 @@ Reads commands as JSON lines on stdin and writes events as JSON lines on stdout
 
 import argparse
 import logging
+import os
 import queue
 import shlex
 import sys
@@ -43,7 +44,8 @@ def main() -> None:
     from piper import PiperVoice
     from pysilero_vad import SileroVoiceActivityDetector
 
-    server_process, server = start_whisper_server(args.whisper_server, args.model)
+    # Its default of 4 threads leaves most of a CPU idle while it transcribes.
+    server_process, server = start_whisper_server(args.whisper_server, args.model, os.cpu_count() or 4)
     inbox: queue.Queue[Input | None] = queue.Queue()
     piper = PiperVoice.load(args.voice)
     speaker = Speaker(
