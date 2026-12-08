@@ -95,7 +95,6 @@ def _claude(prompt: str, tree: Path, schema: dict[str, Any], tools: list[str], d
     command = [
         "claude",
         "-p",
-        prompt,
         "--output-format",
         "stream-json",
         "--verbose",
@@ -108,7 +107,8 @@ def _claude(prompt: str, tree: Path, schema: dict[str, Any], tools: list[str], d
     ]
     if denied:
         command += ["--disallowedTools", *denied]
-    done = subprocess.run(command, cwd=tree, capture_output=True, text=True, check=False)
+    # On stdin, as a conflict's diff can outgrow the argument list.
+    done = subprocess.run(command, input=prompt, cwd=tree, capture_output=True, text=True, check=False)
     answer = structured_answer(done.stdout.splitlines())
     if answer is None:
         raise RuntimeError(f"claude gave no structured answer (exit {done.returncode}): {done.stderr.strip()[-500:]}")
