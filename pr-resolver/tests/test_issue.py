@@ -54,7 +54,7 @@ PARSED = PullRequest("me", "thing", 7, "feature", "abc", "main", False, "/repo")
                 "subject_id": "PR_7",
                 "comments": [{"author": "claude", "body": "- [ ] stale doc"}, {"author": "pat", "body": "+1"}],
             },
-            TopLevelComment(PARSED, (Comment("claude", "- [ ] stale doc"), Comment("pat", "+1"))),
+            TopLevelComment(PARSED, Comment("claude", "- [ ] stale doc"), (Comment("pat", "+1"),)),
         ),
         ({"kind": "conflict", "pr": PR, "id": "conflict"}, Conflict(PARSED)),
         ({"kind": "restack", "pr": PR, "id": "restack", "base_oid": "def"}, Restack(PARSED, "def", None)),

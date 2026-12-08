@@ -92,11 +92,11 @@ def describe(issue: Issue, rebase: bool) -> str:
         case ReviewThread(path=path, line=line, comments=comments):
             where = f" on {path}" + (f":{line}" if line else "") if path else ""
             return f"{header}\nAn unresolved review thread{where}:\n\n{_said(comments)}"
-        case TopLevelComment(comments=(first, *later)):
-            after = f"\n\nThe comments after it on the PR:\n\n{_said(later)}" if later else ""
+        case TopLevelComment(comment=comment, after=after):
+            later = f"\n\nThe comments after it on the PR:\n\n{_said(after)}" if after else ""
             return (
                 f"{header}\nA comment on the PR, not on a line of code. It may ask for nothing "
-                f"(a status summary, a bot's control) or may already have been dealt with.\n\n{_said([first])}{after}"
+                f"(a status summary, a bot's control) or may already have been dealt with.\n\n{_said([comment])}{later}"
             )
         case Conflict() | Restack():
             how = "rebase" if rebase else "merge"

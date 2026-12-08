@@ -70,7 +70,7 @@ def test_a_fixed_thread_gets_a_reply_signed_by_claude(repos: Repos):
 
 
 def test_a_fixed_top_level_comment_gets_a_reply_signed_by_claude_the_fixer_seeing_what_came_after_it(repos: Repos):
-    issue = TopLevelComment(repos.pr(), (Comment("claude", "- [ ] stale doc"), Comment("pat", "agreed, please fix")))
+    issue = TopLevelComment(repos.pr(), Comment("claude", "- [ ] stale doc"), (Comment("pat", "agreed, please fix"),))
     agents = FakeAgents(work=fix_typo)
     result = resolve(issue, workspace, agents)
     assert result == Fixed(repos.remote_head("feature"), "claude 🤖 Fixed the typo.")
@@ -79,7 +79,7 @@ def test_a_fixed_top_level_comment_gets_a_reply_signed_by_claude_the_fixer_seein
 
 
 def test_a_top_level_comment_asking_for_nothing_is_cleared_once_the_second_agent_agrees(repos: Repos):
-    issue = TopLevelComment(repos.pr(), (Comment("mergify", "- [ ] Queue this pull request"),))
+    issue = TopLevelComment(repos.pr(), Comment("mergify", "- [ ] Queue this pull request"), ())
     agents = FakeAgents(attempt_result=Attempt(Outcome.NO_ACTION, "", "", "A merge-queue control, not a review."))
     result = resolve(issue, workspace, agents)
     assert result == NoAction("A merge-queue control, not a review.")

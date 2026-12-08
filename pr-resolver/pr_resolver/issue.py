@@ -45,8 +45,8 @@ class ReviewThread:
 @dataclass(frozen=True)
 class TopLevelComment:
     pr: PullRequest
-    # The comment to handle, then the ones after it.
-    comments: tuple[Comment, ...]
+    comment: Comment
+    after: tuple[Comment, ...]
 
 
 @dataclass(frozen=True)
@@ -80,7 +80,8 @@ def parse_issue(raw: Any) -> Issue:
                 _comments(issue),
             )
         case "comment":
-            return TopLevelComment(pr, _comments(issue))
+            comment, *after = _comments(issue)
+            return TopLevelComment(pr, comment, tuple(after))
         case "conflict":
             return Conflict(pr)
         case "restack":
@@ -109,8 +110,12 @@ def _pull_request(raw: dict[str, Any]) -> PullRequest:
 def _comments(issue: dict[str, Any]) -> tuple[Comment, ...]:
     comments = issue.get("comments")
     if not isinstance(comments, list) or not comments:
-        raise IssueError(f"a {issue['kind']} needs its comments")
-    return tuple(Comment(_string(c, "author"), _string(c, "body")) for c in (_object(c, "comment") for c in comments))
+        raise IssueError(f"a {issue['kind']} issue needs at least one comment")
+    return tuple(_comment(_object(raw, "comment")) for raw in comments)
+
+
+def _comment(raw: dict[str, Any]) -> Comment:
+    return Comment(_string(raw, "author"), _string(raw, "body"))
 
 
 def _object(raw: Any, what: str) -> dict[str, Any]:
