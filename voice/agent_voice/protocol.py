@@ -29,7 +29,12 @@ class Hush:
     """Stop saying anything, dropping what is waiting to be said."""
 
 
-Command = Listen | Stop | Speak | Hush
+@dataclass(frozen=True)
+class Wake:
+    """Something may soon be said: wake the speakers, and keep them awake for a while."""
+
+
+Command = Listen | Stop | Speak | Hush | Wake
 
 
 class ProtocolError(ValueError):
@@ -50,6 +55,8 @@ def parse_command(line: str) -> Command:
             return Speak(text)
         case {"type": "hush"}:
             return Hush()
+        case {"type": "wake"}:
+            return Wake()
     raise ProtocolError(f"unknown command: {line.strip()}")
 
 

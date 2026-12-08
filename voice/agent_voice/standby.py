@@ -1,0 +1,95 @@
+"""Keeping the speakers awake: silence played while a reply may be on its way, so a Bluetooth
+headset that sleeps when nothing plays doesn't lose the first moment of what is said."""
+
+import logging
+import subprocess
+import threading
+from collections.abc import Callable
+from typing import Protocol
+
+log = logging.getLogger(__name__)
+
+# How long the speakers are kept awake after the last sign of a reply.
+IDLE_SECONDS = 60.0
+
+
+class Silence(Protocol):
+    def start(self) -> None: ...
+
+    def stop(self) -> None: ...
+
+
+class Standby:
+    def __init__(
+        self,
+        silence: Silence,
+        clock: Callable[[], float],
+        check_after: Callable[[float], None],
+        idle_seconds: float = IDLE_SECONDS,
+    ) -> None:
+        """`check_after(seconds)` has `check` called once that long has passed."""
+        self._silence = silence
+        self._clock = clock
+        self._check_after = check_after
+        self._idle_seconds = idle_seconds
+        # When the speakers were last needed; None while they are let sleep.
+        self._last_needed: float | None = None
+
+    def keep_awake(self) -> None:
+        """The speakers are needed now, or soon: wake them, and keep them awake for a while."""
+        if self._last_needed is None:
+            self._silence.start()
+            self._check_after(self._idle_seconds)
+        self._last_needed = self._clock()
+
+    def check(self) -> None:
+        """Let the speakers sleep if they haven't been needed for a while; else check again when they might."""
+        if self._last_needed is None:
+            return
+        left = self._last_needed + self._idle_seconds - self._clock()
+        if left > 0:
+            self._check_after(left)
+        else:
+            self._silence.stop()
+            self._last_needed = None
+
+
+class SilentStream:
+    """Zeros fed to a player for as long as it runs. Fed from a pipe, not /dev/zero, so the
+    player ends with the daemon rather than playing silence on forever."""
+
+    def __init__(self, player: list[str]) -> None:
+        self._player_command = player
+        self._player: subprocess.Popen[bytes] | None = None
+
+    def start(self) -> None:
+        assert self._player is None
+        self._player = subprocess.Popen(
+            self._player_command, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0
+        )
+        threading.Thread(target=_feed, args=(self._player,), daemon=True).start()
+
+    def stop(self) -> None:
+        assert self._player is not None
+        if self._player.poll() is not None:
+            log.warning("silence player exited %d", self._player.returncode)
+        self._player.kill()
+        self._player.wait()
+        self._player = None
+
+
+def _feed(player: subprocess.Popen[bytes]) -> None:
+    """Write zeros until the player goes; the pipe filling paces it to the player's rate."""
+    assert player.stdin is not None
+    zeros = bytes(4096)
+    try:
+        while True:
+            player.stdin.write(zeros)
+    except OSError:
+        # The player was stopped, or failed: stop says which.
+        pass
+    finally:
+        try:
+            player.stdin.close()
+        except OSError:
+            pass

@@ -1,0 +1,97 @@
+import os
+import sys
+import threading
+
+from agent_voice.standby import SilentStream, Standby
+
+IDLE = 60.0
+WAIT_SECONDS = 10
+
+
+class FakeSilence:
+    def __init__(self) -> None:
+        self.playing = False
+        self.starts = 0
+
+    def start(self) -> None:
+        assert not self.playing
+        self.playing = True
+        self.starts += 1
+
+    def stop(self) -> None:
+        assert self.playing
+        self.playing = False
+
+
+class Harness:
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.due: list[float] = []
+        self.silence = FakeSilence()
+        self.standby = Standby(
+            self.silence, lambda: self.now, lambda seconds: self.due.append(self.now + seconds), IDLE
+        )
+
+    def check_when_due(self) -> None:
+        self.now = self.due.pop(0)
+        self.standby.check()
+
+
+def test_needed_the_speakers_wake_and_sleep_once_idle():
+    harness = Harness()
+    harness.standby.keep_awake()
+    assert harness.silence.playing
+    assert harness.due == [harness.now + IDLE]
+
+    harness.check_when_due()
+    assert not harness.silence.playing
+    assert harness.due == []
+
+
+def test_needed_again_they_stay_awake_till_idle_from_then():
+    harness = Harness()
+    harness.standby.keep_awake()
+    harness.now = 45.0
+    harness.standby.keep_awake()
+    assert harness.due == [IDLE]
+
+    harness.check_when_due()
+    assert harness.silence.playing
+    assert harness.due == [105.0]
+
+    harness.check_when_due()
+    assert not harness.silence.playing
+    assert harness.silence.starts == 1
+
+
+def test_needed_after_sleeping_they_wake_again():
+    harness = Harness()
+    harness.standby.keep_awake()
+    harness.check_when_due()
+    harness.now += 600
+    harness.standby.keep_awake()
+
+    assert harness.silence.playing
+    assert harness.silence.starts == 2
+    assert harness.due == [harness.now + IDLE]
+
+
+def test_the_silent_stream_plays_zeros_until_stopped(tmp_path):
+    heard = tmp_path / "heard"
+    os.mkfifo(heard)
+    # Passes on what it is first given, then plays on.
+    player = [
+        sys.executable,
+        "-c",
+        f"import sys; open({str(heard)!r}, 'wb').write(sys.stdin.buffer.read(64)); sys.stdin.buffer.read()",
+    ]
+    got: list[bytes] = []
+    reader = threading.Thread(target=lambda: got.append(heard.read_bytes()), daemon=True)
+    reader.start()
+
+    stream = SilentStream(player)
+    stream.start()
+    reader.join(WAIT_SECONDS)
+    stream.stop()
+
+    assert got == [bytes(64)]

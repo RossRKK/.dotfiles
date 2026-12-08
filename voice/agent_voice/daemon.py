@@ -14,6 +14,7 @@ from .protocol import (
     Speak,
     State,
     Stop,
+    Wake,
     error_event,
     partial_event,
     state_event,
@@ -86,7 +87,12 @@ class Spoken:
     turn: int
 
 
-Input = Command | Frame | MicrophoneEnded | Transcribed | TranscriptionFailed | Spoken
+@dataclass(frozen=True)
+class CheckIdle:
+    """Time to see whether the speakers are still needed."""
+
+
+Input = Command | Frame | MicrophoneEnded | Transcribed | TranscriptionFailed | Spoken | CheckIdle
 
 # Starts the microphone for a session, its frames arriving as `Frame` inputs; returns what closes it.
 OpenMicrophone = Callable[[int], Callable[[], None]]
@@ -101,6 +107,12 @@ class Voice(Protocol):
         ...
 
     def hush(self) -> None: ...
+
+
+class Standby(Protocol):
+    def keep_awake(self) -> None: ...
+
+    def check(self) -> None: ...
 
 
 @dataclass
@@ -121,6 +133,7 @@ class Daemon:
         open_microphone: OpenMicrophone,
         start_transcription: StartTranscription,
         voice: Voice,
+        standby: Standby,
         echo: Echo,
         emit: Callable[[str], None],
         partial_every_seconds: float = PARTIAL_EVERY_SECONDS,
@@ -130,6 +143,7 @@ class Daemon:
         self._open_microphone = open_microphone
         self._start_transcription = start_transcription
         self._voice = voice
+        self._standby = standby
         self._echo = echo
         # The turn being said aloud.
         self._speaking: int | None = None
@@ -145,11 +159,18 @@ class Daemon:
             case Stop():
                 self._stop()
             case Speak(text):
+                self._standby.keep_awake()
                 self._speak(text)
             case Hush():
                 self._hush()
                 self._emit(state_event(self._state()))
+            case Wake():
+                self._standby.keep_awake()
+            case CheckIdle():
+                self._standby.check()
             case Spoken(turn) if turn == self._speaking:
+                # Kept awake from the end of what was said, which may be long after it was given.
+                self._standby.keep_awake()
                 self._speaking = None
                 if self._echo == Echo.MUTED:
                     # What the microphone caught was the speakers.

@@ -3,6 +3,7 @@ import json
 import pytest
 
 from agent_voice.daemon import (
+    CheckIdle,
     Daemon,
     Echo,
     Frame,
@@ -13,7 +14,7 @@ from agent_voice.daemon import (
     Transcription,
     TranscriptionFailed,
 )
-from agent_voice.protocol import Hush, Listen, Speak, Stop
+from agent_voice.protocol import Hush, Listen, Speak, Stop, Wake
 from agent_voice.segmenter import FRAME_BYTES, FRAME_SECONDS, Segmenter, Settings
 
 SETTINGS = Settings(threshold=0.5, end_silence_seconds=0.064, min_speech_seconds=0.032, pre_roll_seconds=0.032)
@@ -37,6 +38,18 @@ class FakeVoice:
         self.turn += 1
 
 
+class FakeStandby:
+    def __init__(self) -> None:
+        self.kept_awake = 0
+        self.checked = 0
+
+    def keep_awake(self) -> None:
+        self.kept_awake += 1
+
+    def check(self) -> None:
+        self.checked += 1
+
+
 class Harness:
     def __init__(self, echo: Echo = Echo.MUTED) -> None:
         self.events: list[dict] = []
@@ -44,12 +57,14 @@ class Harness:
         self.closed: list[int] = []
         self.jobs: list[Transcription] = []
         self.voice = FakeVoice()
+        self.standby = FakeStandby()
         self.daemon = Daemon(
             speech_probability=lambda audio: 1.0 if audio == VOICED else 0.0,
             segmenter=Segmenter(SETTINGS),
             open_microphone=self._open,
             start_transcription=self.jobs.append,
             voice=self.voice,
+            standby=self.standby,
             echo=echo,
             emit=lambda line: self.events.append(json.loads(line)),
             partial_every_seconds=PARTIAL_EVERY_FRAMES * FRAME_SECONDS,
@@ -278,3 +293,24 @@ def test_the_end_of_a_microphone_it_closed_is_not_news(harness):
     harness.daemon.handle(Stop())
     harness.daemon.handle(MicrophoneEnded(1, "its recorder exited -9: "))
     assert [e for e in harness.events if e["type"] == "stopped_listening"] == []
+
+
+def test_waking_saying_and_having_said_each_keep_the_speakers_awake(harness):
+    harness.daemon.handle(Wake())
+    harness.daemon.handle(Speak("Done."))
+    assert harness.standby.kept_awake == 2
+
+    harness.daemon.handle(Spoken(0))
+    assert harness.standby.kept_awake == 3
+
+
+def test_a_hushed_turn_ending_does_not_keep_them_awake(harness):
+    harness.daemon.handle(Speak("Done."))
+    harness.daemon.handle(Hush())
+    harness.daemon.handle(Spoken(0))
+    assert harness.standby.kept_awake == 1
+
+
+def test_idle_checks_go_to_the_standby(harness):
+    harness.daemon.handle(CheckIdle())
+    assert harness.standby.checked == 1
