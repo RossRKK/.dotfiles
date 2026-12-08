@@ -1,9 +1,11 @@
 # Mutation testing
 
-Prove the change's tests catch the change's behaviour by breaking it, and add
-or strengthen tests where they don't.
+Find the behaviour in the change that its tests don't catch, by breaking it.
+You are in your own worktree: make breaks here, and restore every file before
+you finish. Don't write or commit tests: report.
 
-1. Read `git diff <base>..HEAD` and find the repo's test command.
+1. Read `git diff <base>..HEAD` and find the repo's test command. Run the
+   suite once; if it's red, stop and say so.
 2. Prefer the language's established mutation tool, scoped to the diff:
    `cargo mutants --in-diff`, Stryker (`--mutate` on the changed files),
    `mutmut` (`paths_to_mutate`), `go-mutesting`. Get it with `nix-shell -p` or
@@ -11,16 +13,11 @@ or strengthen tests where they don't.
    project.
 3. With no such tool, break by hand: for each behaviour the diff adds or
    changes (a branch, a condition, a return value, a boundary), make the
-   smallest edit that changes it, run the tests that should notice, and record
-   whether they failed. Do every break in a throwaway `git worktree add` under
-   the scratchpad, never in the repo's working tree, and remove it after.
+   smallest edit that changes it, run the tests that should notice, record
+   whether they failed, and restore the file.
 4. Ignore mutants that can't change behaviour (equivalent mutants, logging,
-   messages). Don't chase coverage of code the diff didn't touch.
-5. For each surviving mutant, add or tighten a test so it fails. Follow the
-   repo's existing test style. Confirm the new test fails against the mutant
-   and passes against HEAD.
-6. Run the full suite, then commit the tests: one commit, saying which
-   behaviours were untested.
+   messages). Don't mutate code the diff didn't touch.
 
-Report: the mutants run, which survived, which you killed with which test,
-and any you left alive and why.
+Report how many mutants ran and how many survived. For each survivor: the
+exact edit (`file:line`, old → new, enough to reapply it), the behaviour it
+breaks in one sentence, and the test you'd expect to catch it.

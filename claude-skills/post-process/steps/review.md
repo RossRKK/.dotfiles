@@ -1,7 +1,7 @@
 # Code review
 
 Review the change (`git diff <base>..HEAD`) as a reviewer seeing it for the
-first time, for correctness and code quality, and fix what you find.
+first time, for correctness and code quality. Don't edit anything: report.
 
 1. Read the diff, then the changed files in full and whatever they call or are
    called by, until you understand what the change does.
@@ -11,10 +11,9 @@ first time, for correctness and code quality, and fix what you find.
 3. Then quality, judged against the rules in your CLAUDE.md files: needless
    complexity, duplication, special cases a better data structure would remove,
    invalid states the types allow, leaking layers, dead code.
-4. Only touch what the change introduced. Note problems in older code in your
-   report instead.
-5. Fix each finding you're confident in, run the full suite, and commit each
-   fix on its own with what was wrong and why. Leave design-level findings
-   (ones that need the author's intent to settle) unfixed.
+4. Only report what the change introduced. Note problems in older code
+   separately.
 
-Report each finding: fixed (with its commit) or left, and why.
+Report each finding, bugs first: `file:line`, what's wrong, a concrete case
+that shows it, and the fix you'd make. Mark findings that need the author's
+intent to settle as `design`.

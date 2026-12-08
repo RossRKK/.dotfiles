@@ -1,14 +1,14 @@
 ---
 name: post-process
-description: Post-process a finished change with reviewers who never saw it being written - a code review for bugs and quality, mutation testing of its tests, a cheap model guessing what every new name means (misread names get renamed), and a comment review. Use once a change's implementation and design are complete and committed, before opening or updating its PR, or when asked to "post-process", "polish" or "clean up" a change.
+description: Post-process a finished change with reviewers who never saw it being written - a code review for bugs and quality, mutation testing of its tests, a cheap model guessing what every new name means, and a comment review - then apply what they find, renaming every misread name. Use once a change's implementation and design are complete and committed, before opening or updating its PR, or when asked to "post-process", "polish" or "clean up" a change.
 ---
 
 # Post-process a change
 
 The implementing agent knows what every name and comment means, so it can't
-judge whether they're clear, and it wrote the tests it would be checking. Each
-step here is done by a fresh sub-agent that only gets the diff and the step's
-brief.
+judge whether they're clear, and it wrote the tests it would be checking. Fresh
+sub-agents that only get the diff review the change and report; you apply what
+they find.
 
 ## Pin the change
 
@@ -16,24 +16,19 @@ brief.
   base (`gh pr view --json baseRefName`), else `git merge-base HEAD
   origin/<default branch>`. Use the SHA, not a branch name.
 - Everything must be committed and the test suite green before starting. A red
-  baseline makes the mutation step meaningless: stop and say so.
+  baseline makes mutation testing meaningless: stop and say so.
 
-## Run the steps
+## Send the reviewers
 
-Run them one at a time, in this order, each to completion: they edit the same
-files. Each step commits its own changes.
+Start all four in one message so they run in parallel. None of them edits the
+change; each reports back.
 
-| Step | Agent | Brief |
+| Reviewer | Agent | Brief |
 |---|---|---|
-| 1. Code review | `general-purpose` | `steps/review.md` |
-| 2. Mutation testing | `general-purpose` | `steps/mutation.md` |
-| 3a. Guess the names | `general-purpose`, `model: "haiku"` | `steps/name-guess.md` |
-| 3b. Rename the misread | `general-purpose` | `steps/rename.md` + 3a's report |
-| 4. Comment review | `general-purpose` | `steps/comments.md` |
-
-The review goes first because its fixes change the code the rest check; tests
-come next so the names and comments they add get reviewed too; comments come
-last so they describe the final names.
+| Code review | `general-purpose` | `steps/review.md` |
+| Mutation testing | `general-purpose`, `isolation: "worktree"` | `steps/mutation.md` |
+| Names | `general-purpose`, `model: "haiku"` | `steps/name-guess.md` |
+| Comments | `general-purpose` | `steps/comments.md` |
 
 The prompt for each agent is exactly:
 
@@ -42,11 +37,30 @@ Read <absolute path to this skill>/steps/<step>.md and follow it.
 The change under review is <base sha>..HEAD in <repo path>.
 ```
 
-Step 3b's prompt also carries 3a's report verbatim. Add nothing else: no
-summary of the change, what it's for, or how it works. That context is what the
-reviewers must not have. Never use a `fork` agent for a step.
+Add nothing else: no summary of the change, what it's for, or how it works.
+That context is what the reviewers must not have. Never use a `fork` agent.
+
+## Apply the findings
+
+Act on every finding, or record why not for the report. Knowing what the code
+means is not a reason to dismiss one: that's the bias the reviewers are there
+to catch. Commit each kind of change on its own, in this order, running the
+full suite before each commit:
+
+1. **Review fixes**, one commit per fix, saying what was wrong. Findings that
+   need the user's intent to settle go to the report unfixed.
+2. **Tests** that kill each surviving mutant. Confirm each new test fails with
+   the mutant applied (in a scratch `git worktree`, never the working tree)
+   and passes at HEAD.
+3. **Renames.** Rename every name the names reviewer got wrong, marked `don't
+   know`, or marked `unsure` with a vague guess; no exceptions for names you
+   find clear. The new name says what it's for, not its type or jargon, in the
+   repo's conventions. Rename every use with the language server or a
+   refactoring tool. Names in a published API, wire format or stored schema go
+   to the report instead. One mechanical commit listing old → new.
+4. **Comment fixes** from the comments reviewer.
 
 ## Report
 
-When all steps are done, list each step's commits and anything a step flagged
-but didn't change (review findings left for the author, surviving mutants, names it kept and why).
+List each commit, then everything left undone: review findings for the user,
+mutants left alive, names kept, each with why.

@@ -1,13 +1,13 @@
 # Comment review
 
 Review every comment the change adds or edits (`git diff <base>..HEAD`),
-including docstrings and test comments.
+including docstrings and test comments. Don't edit anything: report.
 
 The rule: Comments are one line and say why. None that narrate the code,
 describe code that no longer exists, talk about other components, or argue
 against an alternative nobody proposed.
 
-For each comment:
+For each comment, decide:
 
 - Narrates what the code does: delete it, or rename what it explains so the
   code says it.
@@ -17,7 +17,7 @@ For each comment:
 - Code that needs a why the reader can't get from the code and has none: add
   one.
 
-Don't touch comments the change didn't add or edit. Run the full suite, then
-commit the comment changes on their own.
+Ignore comments the change didn't add or edit.
 
-Report each comment you deleted, rewrote or added, with the rule it broke.
+Report each comment to change: `file:line`, the comment, the rule it breaks,
+and the replacement (or "delete").
