@@ -1,6 +1,6 @@
 # agent-voice: the voice mode of agentic chats, offline. whisper.cpp's server
 # transcribes with large-v3-turbo and Piper speaks; recording and playback are
-# PipeWire's on Linux, sox's CoreAudio ones on macOS. Pass a GPU build of whisper-cpp where the host has one.
+# the sound server's (soundServer). Pass a GPU build of whisper-cpp where the host has one.
 {
   lib,
   stdenv,
@@ -10,8 +10,12 @@
   piper-tts,
   whisper-cpp,
   pipewire,
+  pulseaudio,
   sox,
-  # A PipeWire source with the speakers' sound taken out (its echo-cancel module), to record
+  # What records and plays: "pipewire", "pulseaudio" (e.g. WSLg's, which has no PipeWire) or
+  # "coreaudio" (macOS, through sox).
+  soundServer ? if stdenv.hostPlatform.isDarwin then "coreaudio" else "pipewire",
+  # A source with the speakers' sound taken out (the sound server's echo-cancel module), to record
   # from so talking over the voice hushes it; null records the default source, muted while it speaks.
   echoCancelledSource ? null,
 }:
@@ -32,18 +36,23 @@ let
     url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin";
     hash = "sha256-H8cPd0046xaZk6w5Huo1fvR8iHV+9y7llDh5t+jivGk=";
   };
-  record =
-    if stdenv.hostPlatform.isLinux then
-      "${pipewire}/bin/pw-record ${
-        lib.optionalString (echoCancelledSource != null) "--target ${echoCancelledSource} "
-      }--rate 16000 --channels 1 --format s16 -"
-    else
-      "${sox}/bin/sox -q -d -t raw -r 16000 -c 1 -b 16 -e signed-integer -";
-  play =
-    if stdenv.hostPlatform.isLinux then
-      "${pipewire}/bin/pw-play --raw --rate {rate} --channels 1 --format s16 -"
-    else
-      "${sox}/bin/play -q -t raw -r {rate} -c 1 -b 16 -e signed-integer -";
+  ifEchoCancelled = lib.optionalString (echoCancelledSource != null);
+  # Raw 16-bit mono PCM: the recorder writes it at 16 kHz to stdout, the player reads it at {rate} from stdin.
+  sound = {
+    pipewire = {
+      record = "${pipewire}/bin/pw-record ${ifEchoCancelled "--target ${echoCancelledSource} "}--rate 16000 --channels 1 --format s16 -";
+      play = "${pipewire}/bin/pw-play --raw --rate {rate} --channels 1 --format s16 -";
+    };
+    pulseaudio = {
+      record = "${pulseaudio}/bin/parecord --raw ${ifEchoCancelled "--device ${echoCancelledSource} "}--rate 16000 --channels 1 --format s16le";
+      play = "${pulseaudio}/bin/pacat --playback --raw --rate {rate} --channels 1 --format s16le";
+    };
+    coreaudio = {
+      record = "${sox}/bin/sox -q -d -t raw -r 16000 -c 1 -b 16 -e signed-integer -";
+      play = "${sox}/bin/play -q -t raw -r {rate} -c 1 -b 16 -e signed-integer -";
+    };
+  };
+  inherit (sound.${soundServer} or (throw "agent-voice: soundServer is one of ${toString (lib.attrNames sound)}, not ${soundServer}")) record play;
 in
 python3Packages.buildPythonApplication {
   pname = "agent-voice";
