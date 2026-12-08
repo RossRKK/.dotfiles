@@ -212,6 +212,7 @@ in
     // {
       # Not under the repo's .claude/: that would also load it as a project skill here.
       ".claude/skills/post-process".source = link "claude-skills/post-process";
+      ".claude/skills/intent".source = link "claude-skills/intent";
       # Out-of-store so new agent types load without a switch.
       ".claude/agents".source = link "claude-agents";
     };
