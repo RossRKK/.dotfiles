@@ -208,7 +208,11 @@ in
       ]
       (path: {
         source = link path;
-      });
+      })
+    // {
+      # Not under the repo's .claude/: that would also load it as a project skill here.
+      ".claude/skills/post-process".source = link "claude-skills/post-process";
+    };
 
   # googleapis' common protos (google/api, google/rpc, google/type, ...) that
   # nvim's api-linter falls back to for repos that don't vendor them. The
