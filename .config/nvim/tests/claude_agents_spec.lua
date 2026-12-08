@@ -47,6 +47,24 @@ describe("claude_agents.colour", function()
     assert.is_nil(claude_agents.colour({ user .. "/missing" }, "plain"))
   end)
 
+  it("reads quoted values, a value's trailing comment and CRLF line ends as YAML does", function()
+    define(user, "quoted.md", { '---\r', 'name: "quoted"\r', "color: 'pink'\r", "---\r" })
+    define(user, "commented.md", { "---", "name: commented", "color: green # as in the TUI", "---" })
+    assert.equals("pink", claude_agents.colour({ user }, "quoted"))
+    assert.equals("green", claude_agents.colour({ user }, "commented"))
+  end)
+
+  -- A long description can push the closing --- far down the file.
+  it("reads frontmatter however long", function()
+    local lines = { "---", "name: wordy", "description: |" }
+    for i = 1, 100 do
+      lines[#lines + 1] = "  line " .. i
+    end
+    vim.list_extend(lines, { "color: orange", "---" })
+    define(user, "wordy.md", lines)
+    assert.equals("orange", claude_agents.colour({ user }, "wordy"))
+  end)
+
   it("ignores a file without frontmatter or with an unclosed one", function()
     define(user, "notes.md", { "name: reviewer", "color: red" })
     define(user, "open.md", { "---", "name: reviewer", "color: red" })

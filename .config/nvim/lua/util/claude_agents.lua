@@ -2,7 +2,7 @@
 
 local M = {}
 
-local frontmatter -- defined below its caller
+local frontmatter, scalar -- defined below their callers
 
 --- The `color` the agent named `agent_type` declares, from the first of `dirs` that defines it, or nil.
 ---@param dirs string[] agent directories, highest precedence first
@@ -24,21 +24,36 @@ end
 ---@param path string
 ---@return table<string, string>
 function frontmatter(path)
-  local fields = {}
-  local ok, lines = pcall(vim.fn.readfile, path, "", 64)
-  if not ok or lines[1] ~= "---" then
-    return fields
+  local file = io.open(path, "r")
+  if not file then
+    return {}
   end
-  for i = 2, #lines do
-    if lines[i] == "---" then
-      return fields
-    end
-    local key, value = lines[i]:match("^(%w+):%s*(.-)%s*$")
-    if key and value ~= "" then
-      fields[key] = value
+  local fields, closed = {}, false
+  local lines = file:lines()
+  if (lines() or ""):gsub("\r$", "") == "---" then
+    for line in lines do
+      line = line:gsub("\r$", "")
+      if line == "---" then
+        closed = true
+        break
+      end
+      local key, value = line:match("^(%w+):%s*(.-)%s*$")
+      value = value and scalar(value)
+      if key and value ~= "" then
+        fields[key] = value
+      end
     end
   end
-  return {}
+  file:close()
+  return closed and fields or {}
+end
+
+--- A YAML scalar's text: a quoted one unquoted, a plain one without its trailing comment.
+---@param value string
+---@return string
+function scalar(value)
+  local quoted = value:match('^"(.*)"$') or value:match("^'(.*)'$")
+  return quoted or (value:gsub("%s+#.*$", ""))
 end
 
 return M
