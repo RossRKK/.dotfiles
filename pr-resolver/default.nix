@@ -1,6 +1,4 @@
-# pr-resolver: nitpick's push-and-watch resolver. Given a PR's failing check, review
-# thread, top-level comment, conflict or restack, it fixes what's trivial in a throwaway worktree and
-# reports the rest. Runs the claude, git and gh on the user's PATH.
+# pr-resolver: fixes a PR's trivial problems in a throwaway worktree and reports the rest; runs the claude, git and gh on PATH.
 {
   lib,
   python3Packages,
