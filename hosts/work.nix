@@ -28,6 +28,10 @@
   };
 
   home.packages = with pkgs; [
+    # Voice mode for agent chats (config/voice.lua) through WSLg's PulseAudio, which has no
+    # echo cancelling, so the mic is muted while it speaks; no CUDA here, so whisper runs on the CPU.
+    (callPackage ../voice { soundServer = "pulseaudio"; })
+
     ansible
     poethepoet
 
