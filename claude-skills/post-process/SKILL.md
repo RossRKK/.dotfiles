@@ -1,6 +1,6 @@
 ---
 name: post-process
-description: Post-process a finished change with reviewers who never saw it being written - a code review for bugs and quality, a cheap model guessing what every new name means, a comment review, and mutation testing when asked - then apply what they find, renaming every misread name. Use once a change's implementation and design are complete and committed, before opening or updating its PR, or when asked to "post-process", "polish" or "clean up" a change.
+description: Post-process a finished change with reviewers who never saw it being written - a code review for bugs and quality, a cheap model saying what every new name and comment means, a comment review, and mutation testing when asked - then apply what they find, renaming every misread name and rewriting every misread comment. Use once a change's implementation and design are complete and committed, before opening or updating its PR, or when asked to "post-process", "polish" or "clean up" a change.
 ---
 
 # Post-process a change
@@ -25,7 +25,7 @@ change; each reports back. Each is its own agent type, so pass it as
 `subagent_type` with no `model` or `isolation`: the type sets those.
 
 - `post-process-review`: bugs and code quality.
-- `post-process-reader`: guesses what each new name means.
+- `post-process-reader`: says what each new name and comment means.
 - `post-process-comments`: the comment rule.
 - `post-process-mutation`: only when the user asks for mutation testing. It
   takes much longer and runs the suite many times.
@@ -51,15 +51,16 @@ full suite before each commit:
 2. **Tests** that kill each surviving mutant, when mutation testing ran. Confirm
    each new test fails with the mutant applied (in a scratch `git worktree`,
    never the working tree) and passes at HEAD.
-3. **Renames.** Rename every name the names reviewer got wrong, marked `don't
-   know`, or marked `unsure` with a vague guess; no exceptions for names you
-   find clear. The new name says what it's for, not its type or jargon, in the
+3. **Renames.** Rename every name the reader got wrong, marked `don't know`,
+   or marked `unsure` with a vague guess; no exceptions for names you find
+   clear. The new name says what it's for, not its type or jargon, in the
    repo's conventions. Rename every use with the language server or a
    refactoring tool. Names in a published API, wire format or stored schema go
    to the report instead. One mechanical commit listing old → new.
-4. **Comment fixes** from the comments reviewer.
+4. **Comment fixes** from the comments reviewer, and a rewrite of every
+   comment the reader misread by the same test as names.
 
 ## Report
 
 List each commit, then everything left undone: review findings for the user,
-mutants left alive, names kept, each with why.
+mutants left alive, names and comments kept, each with why.
