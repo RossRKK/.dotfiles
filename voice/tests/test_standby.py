@@ -13,10 +13,10 @@ class FakeSilence:
         self.playing = False
         self.starts = 0
 
-    def start(self) -> None:
-        assert not self.playing
-        self.playing = True
-        self.starts += 1
+    def play(self) -> None:
+        if not self.playing:
+            self.playing = True
+            self.starts += 1
 
     def stop(self) -> None:
         assert self.playing
@@ -90,7 +90,7 @@ def test_the_silent_stream_plays_zeros_until_stopped(tmp_path):
     reader.start()
 
     stream = SilentStream(player)
-    stream.start()
+    stream.play()
     reader.join(WAIT_SECONDS)
     stream.stop()
 
@@ -99,7 +99,31 @@ def test_the_silent_stream_plays_zeros_until_stopped(tmp_path):
 
 def test_a_silent_stream_whose_player_cannot_start_logs_it_and_carries_on(tmp_path, caplog):
     stream = SilentStream([str(tmp_path / "no-such-player")])
-    stream.start()
+    stream.play()
     stream.stop()
 
     assert "silence player didn't start" in caplog.text
+
+
+def test_a_silence_player_that_went_is_started_again_when_the_speakers_are_needed(tmp_path):
+    started = tmp_path / "started"
+    # Counts its starts, then exits at once.
+    player = [sys.executable, "-c", f"open({str(started)!r}, 'a').write('x')"]
+    stream = SilentStream(player)
+    stream.play()
+    stream._player.wait()
+    stream.play()
+    stream._player.wait()
+    stream.stop()
+
+    assert started.read_text() == "xx"
+
+
+def test_kept_awake_again_the_silence_is_played_again_in_case_it_went():
+    harness = Harness()
+    harness.standby.keep_awake()
+    harness.silence.playing = False
+    harness.standby.keep_awake()
+
+    assert harness.silence.starts == 2
+    assert len(harness.due) == 1

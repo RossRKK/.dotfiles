@@ -14,7 +14,9 @@ IDLE_SECONDS = 60.0
 
 
 class Silence(Protocol):
-    def start(self) -> None: ...
+    def play(self) -> None:
+        """Play silence unless it is playing already."""
+        ...
 
     def stop(self) -> None: ...
 
@@ -37,8 +39,9 @@ class Standby:
 
     def keep_awake(self) -> None:
         """The speakers are needed now, or soon: wake them, and keep them awake for a while."""
+        # Every time, as the player may have gone since: the speakers it played to removed, say.
+        self._silence.play()
         if self._last_needed is None:
-            self._silence.start()
             self._check_after(self._idle_seconds)
         self._last_needed = self._clock()
 
@@ -62,8 +65,10 @@ class SilentStream:
         self._player_command = player
         self._player: subprocess.Popen[bytes] | None = None
 
-    def start(self) -> None:
-        assert self._player is None
+    def play(self) -> None:
+        if self._player is not None and self._player.poll() is None:
+            return
+        self.stop()
         try:
             self._player = subprocess.Popen(
                 self._player_command, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0
