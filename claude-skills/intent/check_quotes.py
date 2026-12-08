@@ -46,7 +46,12 @@ def find_transcript(projects_dir: Path, session_id: str) -> Path:
 def misquoted_pieces(intent: str, said: list[str]) -> list[Piece]:
     # A separator no message contains, so a piece can't match across two.
     corpus = "\0".join(normalise(message) for message in said)
-    return [piece for piece in unbracketed_pieces(intent) if piece.text not in corpus]
+    return [piece for piece in unbracketed_pieces(intent) if not said_whole(piece.text, corpus)]
+
+
+def said_whole(text: str, corpus: str) -> bool:
+    """Whether text is in corpus starting and ending on word boundaries, so a word's fragment isn't a quote."""
+    return re.search(rf"(?<!\w){re.escape(text)}(?!\w)", corpus) is not None
 
 
 def user_messages(transcript_lines: list[str]) -> list[str]:

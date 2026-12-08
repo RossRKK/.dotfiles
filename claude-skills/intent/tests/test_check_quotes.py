@@ -29,6 +29,8 @@ SAID = [
         ("I find writing the intent unnatural.", [Piece(1, "I find writing the intent unnatural")]),
         # A silent rewording is a misquote.
         ("I like the answer to come out through discussion.", [Piece(1, "I like the answer to come out through discussion")]),
+        # A fragment of a word is not a quote.
+        ("[The user] ke the [answer]", [Piece(1, "ke the")]),
         # Two quotes that aren't next to each other in a message are checked apart.
         ("- Keep Peter's filenames.\n- I like the solution to come out", []),
         ("Keep Peter's filenames. I like the solution", [Piece(1, "Keep Peter's filenames. I like the solution")]),
