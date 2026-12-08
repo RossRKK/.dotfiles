@@ -1,6 +1,6 @@
 -- The prose of a streaming markdown reply, sentence by sentence, for reading aloud: code
--- blocks, git SHAs and tables left out, markdown's marks taken off, each
--- sentence as soon as it ends.
+-- blocks, git SHAs and tables left out, markdown's marks taken off, words joined by _, - or /
+-- said apart, each sentence as soon as it ends.
 
 local M = {}
 
@@ -116,6 +116,8 @@ function clean(text)
       :gsub("!?%[([^%]]*)%]%b()", "%1")
       :gsub("https?://%S*[%w/]", "a link")
       :gsub("%f[%w]%x+%f[%W]", without_sha)
+      -- Joined words are said apart: move_creatures, rkk/bepinex-plugin.
+      :gsub("(%w)[_/%-]+", "%1 ")
       :gsub("%(%s*%)", "")
       :gsub("[*_`]+", "")
       :gsub("%s+", " ")

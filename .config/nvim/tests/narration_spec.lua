@@ -54,6 +54,13 @@ describe("narration", function()
     )
   end)
 
+  it("says words joined by underscores, hyphens or slashes apart", function()
+    assert.same(
+      { "Call move creatures on rkk bepinex plugin.", "It is done now." },
+      said({ "Call `move_creatures` on rkk/bepinex-plugin. ", "It is _done_ now." })
+    )
+  end)
+
   it("says nothing for a reply that is only code or punctuation", function()
     assert.same({}, said({ "```\nmake test\n```\n", "---\n" }))
   end)
