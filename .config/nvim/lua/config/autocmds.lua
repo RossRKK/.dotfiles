@@ -21,10 +21,7 @@ vim.api.nvim_create_autocmd("FileType", {
 -- Prose: `gq`/`gqip` reflows to this width (0 would fall back to 79).
 local prose_filetypes = { "markdown", "text", "gitcommit", "rst", "tex", "typst" }
 
--- Markdown routes `gq`/`gw` through conform (rumdl): it reflows prose to the
--- line length AND leaves tables whole, unlike the built-in reflow which wraps
--- table rows and shreds them. Other prose filetypes have no conform formatter,
--- so they keep the built-in paragraph reflow (formatexpr = "").
+-- Built-in reflow shreds Markdown tables; conform's formatter keeps them whole.
 local function set_prose_formatexpr(buf)
   if vim.bo[buf].filetype == "markdown" then
     vim.bo[buf].formatexpr = "v:lua.require'conform'.formatexpr()"

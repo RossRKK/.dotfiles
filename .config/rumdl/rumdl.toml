@@ -1,17 +1,15 @@
-# rumdl's settings for Markdown outside a project with its own rumdl config,
-# the prose wrapping the work repo's .rumdl.toml uses.
+# The work repo's rumdl rules for Markdown outside a rumdl project.
 
-# Prose wraps at 80 characters. `rumdl fmt` rewraps each paragraph to fill the
-# line, so a one-word edit gives the same result in every editor.
 [MD013]
 line-length = 80
 reflow = true
+# normalize refills the whole paragraph, so an edit reflows the same in every editor.
 reflow-mode = "normalize"
 # A wrapped code line, heading or table row changes what it shows.
 code-blocks = false
+headings = false
+tables = false
 # A command in a code span cannot be broken, so it can pass the line length.
 code-spans = false
 # A $$ equation renders as one line, so a break in its source adds nothing.
 math-blocks = false
-headings = false
-tables = false

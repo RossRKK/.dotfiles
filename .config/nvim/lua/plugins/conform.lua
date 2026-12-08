@@ -30,7 +30,6 @@ return {
         gdscript = { "gdformat" },
         nix = { "nixfmt" },
         proto = { "buf" },
-        -- prettierd handles the web stack.
         javascript = { "prettierd" },
         javascriptreact = { "prettierd" },
         typescript = { "prettierd" },
@@ -42,10 +41,7 @@ return {
         css = { "prettierd" },
         scss = { "prettierd" },
         html = { "prettierd" },
-        -- rumdl, as the work repo formats Markdown. It reads the project's rumdl
-        -- config, else ~/.config/rumdl/rumdl.toml, which wraps prose at 80.
-        -- `gq`/`gw` in Markdown route through conform (see autocmds.lua), so
-        -- reflow uses it and leaves tables whole, unlike the built-in reflow.
+        -- rumdl reads the project's config, else ~/.config/rumdl/rumdl.toml.
         markdown = { "rumdl" },
       },
     },

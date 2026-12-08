@@ -1,11 +1,9 @@
--- Markdown formatted by the real conform and rumdl under this config's formatter
--- spec, with this repo's rumdl user config.
+-- Markdown formatted by the real conform and rumdl under this repo's config.
 
 local assert = require("luassert")
 
 require("tests.helpers.plugins").add("conform.nvim")
 
--- The repo's .config, where home-manager links rumdl/rumdl.toml from.
 local repo_xdg_config_home = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
 
 local long_line = "This line of prose runs well past the eighty column limit, so formatting it must wrap it onto two lines."
@@ -79,6 +77,7 @@ describe("formatting markdown", function()
       ["notes.md"] = { long_line },
     })
     local lines = format(root .. "/notes.md")
+    -- Over 50 shows it fills toward 60 rather than breaking shorter.
     assert.is_true(#lines[1] > 50, lines[1])
     assert_fits(60, lines)
   end)

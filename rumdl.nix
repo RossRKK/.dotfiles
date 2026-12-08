@@ -1,6 +1,4 @@
-# The Markdown formatter at the release the work repo pins in pre-commit:
-# nixpkgs' 0.2.x reflows some of its pages differently. Upstream's release
-# binaries, as 0.3.x needs rustc 1.98, newer than this flake's nixpkgs has.
+# Pinned to the work repo's pre-commit rumdl: 0.2.x reflows some pages differently.
 {
   lib,
   stdenvNoCC,
@@ -9,7 +7,6 @@
 
 let
   version = "0.3.8";
-  # nix system -> upstream's target triple and the tarball's hash.
   tarballs_by_system = {
     x86_64-linux = {
       target = "x86_64-unknown-linux-musl";
@@ -33,6 +30,7 @@ in
 stdenvNoCC.mkDerivation {
   pname = "rumdl";
   inherit version;
+  # Prebuilt: building 0.3.x needs rustc 1.98, newer than stable nixpkgs (macOS).
   src = fetchurl {
     url = "https://github.com/rvben/rumdl/releases/download/v${version}/rumdl-v${version}-${host_tarball.target}.tar.gz";
     inherit (host_tarball) hash;
