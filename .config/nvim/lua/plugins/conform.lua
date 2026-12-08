@@ -15,14 +15,6 @@ return {
       },
     },
     opts = {
-      -- Prettier's CLI flags override a project config, which prettierd can't
-      -- take, so prose wraps at textwidth even where the project leaves it alone.
-      formatters = {
-        markdown_prose = {
-          inherit = "prettier",
-          prepend_args = { "--prose-wrap", "always", "--print-width", "80" },
-        },
-      },
       -- No format_on_save: formatting is manual, via <leader>cf (see keys).
       -- Formatter CLIs are installed via Nix (home-manager base.nix), except
       -- rustfmt (rust toolchain) and terraform (terraform CLI), expected
@@ -38,9 +30,7 @@ return {
         gdscript = { "gdformat" },
         nix = { "nixfmt" },
         proto = { "buf" },
-        -- prettierd handles the web stack and Markdown. `gq`/`gw` in Markdown
-        -- route through conform (see autocmds.lua) so reflow uses prettier, which
-        -- reflows prose and keeps tables aligned instead of the built-in reflow.
+        -- prettierd handles the web stack.
         javascript = { "prettierd" },
         javascriptreact = { "prettierd" },
         typescript = { "prettierd" },
@@ -52,7 +42,11 @@ return {
         css = { "prettierd" },
         scss = { "prettierd" },
         html = { "prettierd" },
-        markdown = { "markdown_prose" },
+        -- rumdl, as the work repo formats Markdown. It reads the project's rumdl
+        -- config, else ~/.config/rumdl/rumdl.toml, which wraps prose at 80.
+        -- `gq`/`gw` in Markdown route through conform (see autocmds.lua), so
+        -- reflow uses it and leaves tables whole, unlike the built-in reflow.
+        markdown = { "rumdl" },
       },
     },
   },

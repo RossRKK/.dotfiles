@@ -56,7 +56,7 @@ pkgs: with pkgs; [
   tree-sitter
   stylua
   prettierd
-  prettier # Markdown: CLI flags force prose wrapping over a project config
+  (callPackage ./rumdl.nix { }) # Markdown, at the work repo's release
   ruff
   shfmt
   shellcheck

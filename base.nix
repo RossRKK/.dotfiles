@@ -186,6 +186,7 @@ in
         "lazygit"
         "starship.toml"
         "nix/nix.conf"
+        "rumdl"
       ]
       (name: {
         source = link ".config/${name}";
