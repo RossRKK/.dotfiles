@@ -87,6 +87,21 @@ def test_a_top_level_comment_asking_for_nothing_is_cleared_once_the_second_agent
     assert repos.remote_head("feature") == issue.pr.head_oid
 
 
+@pytest.mark.parametrize(
+    "issue_of",
+    [
+        lambda pr: ReviewThread(pr, "T1", "feature.txt", 1, (Comment("rev", "typo here"),)),
+        lambda pr: TopLevelComment(pr, Comment("claude", "- [ ] stale doc"), ()),
+    ],
+)
+def test_a_fix_without_a_reply_for_its_thread_or_comment_is_reported_and_not_pushed(repos: Repos, issue_of):
+    issue = issue_of(repos.pr())
+    silent = Attempt(Outcome.FIXED, "fixed the typo", "  ", "")
+    result = resolve(issue, workspace, FakeAgents(attempt_result=silent, work=fix_typo))
+    assert isinstance(result, Reported) and "no reply" in result.report
+    assert repos.remote_head("feature") == issue.pr.head_oid
+
+
 def test_a_fix_the_second_agent_rejects_is_reported_with_its_diff_and_not_pushed(repos: Repos):
     issue = check(repos)
     result = resolve(issue, workspace, FakeAgents(work=fix_typo, verdict=Verdict(False, "changes behaviour")))

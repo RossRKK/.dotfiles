@@ -75,10 +75,17 @@ def _push_fix(issue: Fixable, attempt: Attempt, tree: Workspace, agents: Agents)
     if tree.head() == issue.pr.head_oid or not tree.clean():
         return Reported(_report(issue, attempt, "the fixer called it trivial but left no clean commit"))
     diff = tree.diff()
+    match issue:
+        case FailingCheck():
+            reply = None
+        case ReviewThread() | TopLevelComment():
+            # The prefix alone would post an empty signed reply.
+            if not attempt.reply.strip():
+                return Reported(_report(issue, attempt, "the fixer wrote no reply to post", diff))
+            reply = REPLY_PREFIX + attempt.reply
     verdict = agents.confirm_fix(_confirmation(issue, diff), tree.tree)
     if not verdict.agrees:
         return Reported(_report(issue, attempt, verdict.reason, diff))
-    reply = None if isinstance(issue, FailingCheck) else REPLY_PREFIX + attempt.reply
     return Fixed(tree.push(rewritten=False), reply)
 
 
