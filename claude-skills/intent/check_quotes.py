@@ -17,6 +17,7 @@ from pathlib import Path
 NON_EXHAUSTIVE = "This intent is NON-EXHAUSTIVE."
 EDIT_KEY = "[] and … indicate claude edits"
 SCOPE_MARKERS = ("(Defer for now)", "(Defer)", "(Accept for now)")
+SECTION_LABELS = ("Goal:", "Context:", "Requirements:", "Testing:")
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,7 @@ def blocks(intent: str) -> list[tuple[int, str]]:
     in_block = False
     for number, line in enumerate(intent.splitlines(), start=1):
         line = drop_scope_markers(line)
-        if is_structure(line):
+        if is_structure(number, line):
             in_block = False
             continue
         item = re.match(r"\s*[-*] (.*)", line)
@@ -92,14 +93,10 @@ def blocks(intent: str) -> list[tuple[int, str]]:
     return [(number, "\n".join(lines)) for number, lines in found]
 
 
-def is_structure(line: str) -> bool:
+def is_structure(number: int, line: str) -> bool:
     stripped = line.strip()
-    return (
-        not stripped
-        or stripped.startswith("#")
-        or stripped in (NON_EXHAUSTIVE, EDIT_KEY)
-        or re.fullmatch(r"[A-Z][A-Za-z ]*:", stripped) is not None
-    )
+    is_title = number == 1 and stripped.startswith("### ")
+    return is_title or stripped in ("", NON_EXHAUSTIVE, EDIT_KEY, *SECTION_LABELS)
 
 
 def drop_scope_markers(line: str) -> str:

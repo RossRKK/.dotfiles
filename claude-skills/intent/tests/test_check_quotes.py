@@ -38,6 +38,8 @@ SAID = [
             "- (Defer) Keep Peter's filenames.\n\n[] and … indicate claude edits\n",
             [],
         ),
+        # Only the format's own labels and the title are structure.
+        ("Context:\nDrop Postgres:\n\n# Use MongoDB", [Piece(2, "Drop Postgres"), Piece(4, "# Use MongoDB")]),
         # The line reported is where the misquote is, after a bracket spanning lines.
         ("Requirements:\n\n- [one\n  two] made up", [Piece(4, "made up")]),
     ],
