@@ -209,8 +209,7 @@ function speak(text)
   daemon.send({ type = "speak", text = require("util.pronunciation").respell(text) })
 end
 
---- A reply may soon be read aloud: have the daemon wake the speakers, which a Bluetooth headset
---- lets sleep, losing the first moment of what is said while they wake.
+--- A sleeping Bluetooth headset clips the start of speech, so wake it before a reply is read.
 function wake()
   assert(daemon)
   daemon.send({ type = "wake" })

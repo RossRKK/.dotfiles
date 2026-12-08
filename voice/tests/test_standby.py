@@ -79,7 +79,7 @@ def test_needed_after_sleeping_they_wake_again():
 def test_the_silent_stream_plays_zeros_until_stopped(tmp_path):
     heard = tmp_path / "heard"
     os.mkfifo(heard)
-    # Passes on what it is first given, then plays on.
+    # Writes the first 64 bytes it gets to `heard`, then keeps reading so it is still running when stopped.
     player_command = [
         sys.executable,
         "-c",

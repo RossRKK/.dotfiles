@@ -89,7 +89,7 @@ class Spoken:
 
 @dataclass(frozen=True)
 class CheckIdle:
-    """Time to see whether the speakers are still needed."""
+    """Time to let the speakers sleep, if they haven't been needed for a while."""
 
 
 Input = Command | Frame | MicrophoneEnded | Transcribed | TranscriptionFailed | Spoken | CheckIdle

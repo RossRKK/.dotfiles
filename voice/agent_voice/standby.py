@@ -1,5 +1,4 @@
-"""Keeping the speakers awake: silence played while a reply may be on its way, so a Bluetooth
-headset that sleeps when nothing plays doesn't lose the first moment of what is said."""
+"""Silence played so a Bluetooth headset doesn't sleep and clip the start of a reply."""
 
 import logging
 import subprocess
@@ -9,7 +8,7 @@ from typing import Protocol
 
 log = logging.getLogger(__name__)
 
-# How long the speakers are kept awake after the last sign of a reply.
+# A quick back-and-forth stays awake, without draining the headset between conversations.
 IDLE_SECONDS = 60.0
 
 
@@ -29,7 +28,6 @@ class Standby:
         schedule_check: Callable[[float], None],
         idle_seconds: float = IDLE_SECONDS,
     ) -> None:
-        """`schedule_check(seconds)` has `check` called once that long has passed."""
         self._silence = silence
         self._clock = clock
         self._schedule_check = schedule_check
@@ -38,7 +36,6 @@ class Standby:
         self._last_needed: float | None = None
 
     def keep_awake(self) -> None:
-        """The speakers are needed now, or soon: wake them, and keep them awake for a while."""
         # Every time, as the player may have gone since: the speakers it played to removed, say.
         self._silence.play()
         if self._last_needed is None:
@@ -46,7 +43,6 @@ class Standby:
         self._last_needed = self._clock()
 
     def sleep_if_idle(self) -> None:
-        """Let the speakers sleep if they haven't been needed for a while; else check again when they might."""
         if self._last_needed is None:
             return
         left = self._last_needed + self._idle_seconds - self._clock()
@@ -58,8 +54,7 @@ class Standby:
 
 
 class SilentStream:
-    """Zeros fed to a player for as long as it runs. Fed from a pipe, not /dev/zero, so the
-    player ends with the daemon rather than playing silence on forever."""
+    """Silence fed through a pipe, so the player ends when the daemon does."""
 
     def __init__(self, player_command: list[str]) -> None:
         self._player_command = player_command
@@ -90,7 +85,7 @@ class SilentStream:
 
 
 def _feed(player: subprocess.Popen[bytes]) -> None:
-    """Write zeros until the player goes; the pipe filling paces it to the player's rate."""
+    """A full pipe blocks each write, pacing the loop to the player."""
     assert player.stdin is not None
     zeros = bytes(4096)
     try:
