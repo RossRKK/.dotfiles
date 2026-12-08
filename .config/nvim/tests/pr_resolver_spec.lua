@@ -70,3 +70,72 @@ describe("pr_resolver.report_prompt", function()
     assert.matches("## conflict\n\nboth sides rewrote retry%(%)", prompt)
   end)
 end)
+
+describe("pr_resolver.checkout_of", function()
+  local listed = table.concat({
+    "worktree /repo",
+    "HEAD aaa",
+    "branch refs/heads/main",
+    "",
+    "worktree /repo/.worktrees/feature",
+    "HEAD bbb",
+    "branch refs/heads/feature",
+    "",
+    "worktree /repo/.worktrees/detached",
+    "HEAD ccc",
+    "detached",
+    "",
+  }, "\n")
+
+  it("finds the worktree a branch is checked out in", function()
+    assert.equals("/repo/.worktrees/feature", pr_resolver.checkout_of(listed, "feature"))
+    assert.equals("/repo", pr_resolver.checkout_of(listed, "main"))
+  end)
+
+  it("has none for a branch not checked out, or only a prefix of one", function()
+    assert.is_nil(pr_resolver.checkout_of(listed, "other"))
+    assert.is_nil(pr_resolver.checkout_of(listed, "feat"))
+  end)
+end)
+
+describe("pr_resolver.held", function()
+  local repo
+
+  before_each(function()
+    repo = vim.fn.tempname()
+    vim.fn.system({ "git", "init", "-q", "-b", "main", repo })
+    vim.fn.system({ "git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "start" })
+    vim.fn.system({ "git", "-C", repo, "worktree", "add", "-q", "-b", "feature", repo .. "/feature-tree" })
+  end)
+
+  after_each(function()
+    vim.fn.delete(repo, "rf")
+  end)
+
+  local function pr(branch)
+    return vim.tbl_extend("force", PR, { dir = repo, head_ref = branch })
+  end
+
+  it("holds a PR whose branch is checked out in an open tab", function()
+    local asked
+    local held = pr_resolver.held(pr("feature"), function(dir)
+      asked = dir
+      return 1
+    end)
+    assert.is_true(held)
+    assert.equals(vim.uv.fs_realpath(repo .. "/feature-tree"), vim.uv.fs_realpath(asked))
+  end)
+
+  it("lets a PR go whose checkout has no tab, or that isn't checked out", function()
+    local no_tab = function()
+      return nil
+    end
+    assert.is_false(pr_resolver.held(pr("feature"), no_tab))
+    assert.is_false(pr_resolver.held(pr("elsewhere"), function()
+      return 1
+    end))
+    assert.is_false(pr_resolver.held(vim.tbl_extend("force", pr("feature"), { dir = repo .. "/missing" }), function()
+      return 1
+    end))
+  end)
+end)

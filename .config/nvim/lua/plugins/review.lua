@@ -53,6 +53,8 @@ return {
       local watching = vim.fn.executable("pr-resolver") == 1
       require("util.reviewqueue").setup({
         resolver = watching and resolver.resolve or nil,
+        -- A PR open in a tab is being worked on: nothing is pushed under it.
+        hold = resolver.held,
         hand_off = resolver.hand_off,
       })
     end,
