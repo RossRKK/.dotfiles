@@ -101,7 +101,7 @@ function report_prompt(pr, reports)
       vim.list_extend(lines, {
         "",
         ("Once it's dealt with, answer it with a comment on the PR ending in `%s`: without that line it stays on the PR's list."):format(
-          require("nitpick.watch").answering(report.issue.comment_id)
+          require("nitpick.watch").answering(report.issue.id)
         ),
       })
     end

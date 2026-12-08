@@ -73,10 +73,10 @@ describe("pr_resolver.report_prompt", function()
   end)
 
   it("tells the agent how to answer a top-level comment so it clears", function()
-    local comment = { kind = "comment", pr = PR, id = "comment:42:T1", comment_id = 42, subject_id = "PR_7", comments = {} }
+    local comment = { kind = "comment", pr = PR, id = "comment:42:T1", pr_node_id = "PR_7", comments = {} }
     local prompt = pr_resolver.report_prompt(PR, { { issue = comment, report = "wants a design call" } })
     assert.truthy(prompt:find("## comment:42:T1\n\nwants a design call\n\nOnce it's dealt with", 1, true))
-    assert.truthy(prompt:find("`<!-- nitpick:answers 42 -->`", 1, true))
+    assert.truthy(prompt:find("`<!-- nitpick:answers comment:42:T1 -->`", 1, true))
   end)
 end)
 
