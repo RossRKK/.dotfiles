@@ -491,7 +491,7 @@ function M.agent_colour(session_id)
     or (record.transcript and claude_session.recorded_colours({ record.transcript })[record.transcript])
 end
 
---- The colour a sub-agent of type `agent_type` declares in its definition, as Claude Code's own UI shows it, or nil.
+--- The colour a sub-agent of type `agent_type` declares in its definition, or nil.
 ---@param agent_type string
 ---@return string?
 function M.subagent_colour(agent_type)

@@ -1,10 +1,10 @@
--- Claude Code's agent definitions, <dir>/**/*.md with YAML frontmatter, read for the colour an agent type declares.
+-- Claude Code's agent definitions: <dir>/**/*.md files with YAML frontmatter.
 
 local M = {}
 
 local frontmatter, scalar -- defined below their callers
 
---- The `color` the agent named `agent_type` declares, from the first of `dirs` that defines it, or nil.
+--- The `color` the agent named `agent_type` declares, or nil; only the first of `dirs` that defines it counts.
 ---@param dirs string[] agent directories, highest precedence first
 ---@param agent_type string
 ---@return string?
@@ -20,7 +20,7 @@ function M.colour(dirs, agent_type)
   return nil
 end
 
---- The top-level `key: value` scalars between a file's opening `---` lines; the keys read here are never lists or maps.
+--- The top-level `key: value` scalars between a file's two `---` fences; `name` and `color` are never lists or maps.
 ---@param path string
 ---@return table<string, string>
 function frontmatter(path)

@@ -16,7 +16,7 @@ return {
       agent_name = function(session_id)
         return require("config.agent_chat").agent_name(session_id)
       end,
-      -- A sub-agent's block takes the colour its definition declares, as in Claude Code's own UI.
+      -- Colour each sub-agent's block the way Claude Code's own UI does.
       subagent_color = function(agent_type)
         return require("config.agent_chat").subagent_colour(agent_type)
       end,
