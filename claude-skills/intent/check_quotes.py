@@ -68,7 +68,7 @@ def unbracketed_pieces(intent: str) -> list[Piece]:
     for first_line, block in blocks(intent):
         # A bracket keeps its newlines, so the line numbers after it stay right.
         marked = re.sub(r"\[[^\]]*\]", lambda m: "\0" + "\n" * m.group().count("\n"), block)
-        for run in re.finditer(r"[^\0…]+", marked):
+        for run in re.finditer(r"[^\0…]+", marked.replace("...", "…")):
             text = normalise(run.group()).strip(" .,;:")
             if re.search(r"\w", text):
                 words_start = run.start() + len(run.group()) - len(run.group().lstrip())

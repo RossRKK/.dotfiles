@@ -21,6 +21,8 @@ SAID = [
         ("I like the solution to come\nout through discussion.", []),
         # A typo corrected in brackets, and a cut.
         ("I [find] writing the intent unnatural. … through discussion.", []),
+        # Three dots are a cut too.
+        ("I [find] writing the intent unnatural. ... through discussion.", []),
         # A whole sentence the user agreed to, in brackets.
         ("[The agent drafts the intent.]", []),
         # A silent typo fix is a misquote.
