@@ -25,7 +25,7 @@ change; each reports back. Each is its own agent type, so pass it as
 `subagent_type` with no `model` or `isolation`: the type sets those.
 
 - `post-process-review`: bugs and code quality.
-- `post-process-names`: guesses what each new name means.
+- `post-process-reader`: guesses what each new name means.
 - `post-process-comments`: the comment rule.
 - `post-process-mutation`: only when the user asks for mutation testing. It
   takes much longer and runs the suite many times.

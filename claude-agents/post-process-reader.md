@@ -1,5 +1,5 @@
 ---
-name: post-process-names
+name: post-process-reader
 description: Guesses what every name a change introduces means from the diff alone, so unclear names can be found. Used by the post-process skill.
 color: yellow
 model: haiku
