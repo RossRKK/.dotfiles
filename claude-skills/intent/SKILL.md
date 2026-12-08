@@ -64,6 +64,7 @@ this session. Don't paraphrase it to fit; choose and order quotes instead.
 - **Scope markers** `(Defer)`, `(Defer for now)` and `(Accept for now)` only
   where the user deferred or accepted something.
 - No links, code fences or diagrams outside brackets unless the user wrote them.
+- No brackets inside brackets: merge them into one.
 
 What the user neither said nor agreed to stays out. List it in your reply as
 open questions.
