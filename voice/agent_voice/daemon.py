@@ -167,6 +167,9 @@ class Daemon:
             case Wake():
                 self._standby.keep_awake()
             case CheckIdle():
+                # Still saying what it was given a while ago: the speakers are in use.
+                if self._speaking is not None:
+                    self._standby.keep_awake()
                 self._standby.check()
             case Spoken(turn) if turn == self._speaking:
                 # Kept awake from the end of what was said, which may be long after it was given.

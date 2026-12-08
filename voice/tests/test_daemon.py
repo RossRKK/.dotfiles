@@ -314,3 +314,11 @@ def test_a_hushed_turn_ending_does_not_keep_them_awake(harness):
 def test_idle_checks_go_to_the_standby(harness):
     harness.daemon.handle(CheckIdle())
     assert harness.standby.checked == 1
+    assert harness.standby.kept_awake == 0
+
+
+def test_an_idle_check_while_speaking_keeps_the_speakers_awake(harness):
+    harness.daemon.handle(Speak("A long answer."))
+    harness.daemon.handle(CheckIdle())
+    assert harness.standby.kept_awake == 2
+    assert harness.standby.checked == 1
