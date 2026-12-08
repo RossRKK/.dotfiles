@@ -97,6 +97,14 @@ function report_prompt(pr, reports)
   }
   for _, report in ipairs(reports) do
     vim.list_extend(lines, { "", "## " .. report.issue.id, "", report.report })
+    if report.issue.kind == "comment" then
+      vim.list_extend(lines, {
+        "",
+        ("Once it's dealt with, answer it with a comment on the PR ending in `%s`: without that line it stays on the PR's list."):format(
+          require("nitpick.watch").answering(report.issue.comment_id)
+        ),
+      })
+    end
   end
   return table.concat(lines, "\n")
 end

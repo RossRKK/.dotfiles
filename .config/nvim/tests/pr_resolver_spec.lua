@@ -2,6 +2,7 @@
 
 local assert = require("luassert")
 local pr_resolver = require("config.pr_resolver")
+require("tests.helpers.plugins").add("nitpick.nvim") -- the hand-off prompt's marker is nitpick's
 
 local PR = {
   owner = "me",
@@ -68,6 +69,14 @@ describe("pr_resolver.report_prompt", function()
     assert.matches("me/thing#7 %(feature%)", prompt)
     assert.matches("## check:lint\n\nlint wants a decision", prompt)
     assert.matches("## conflict\n\nboth sides rewrote retry%(%)", prompt)
+    assert.falsy(prompt:find("nitpick:answers", 1, true), "only a comment needs answering")
+  end)
+
+  it("tells the agent how to answer a top-level comment so it clears", function()
+    local comment = { kind = "comment", pr = PR, id = "comment:42:T1", comment_id = 42, subject_id = "PR_7", comments = {} }
+    local prompt = pr_resolver.report_prompt(PR, { { issue = comment, report = "wants a design call" } })
+    assert.truthy(prompt:find("## comment:42:T1\n\nwants a design call\n\nOnce it's dealt with", 1, true))
+    assert.truthy(prompt:find("`<!-- nitpick:answers 42 -->`", 1, true))
   end)
 end)
 
