@@ -26,13 +26,13 @@ class Standby:
         self,
         silence: Silence,
         clock: Callable[[], float],
-        check_after: Callable[[float], None],
+        schedule_check: Callable[[float], None],
         idle_seconds: float = IDLE_SECONDS,
     ) -> None:
-        """`check_after(seconds)` has `check` called once that long has passed."""
+        """`schedule_check(seconds)` has `check` called once that long has passed."""
         self._silence = silence
         self._clock = clock
-        self._check_after = check_after
+        self._schedule_check = schedule_check
         self._idle_seconds = idle_seconds
         # When the speakers were last needed; None while they are let sleep.
         self._last_needed: float | None = None
@@ -42,16 +42,16 @@ class Standby:
         # Every time, as the player may have gone since: the speakers it played to removed, say.
         self._silence.play()
         if self._last_needed is None:
-            self._check_after(self._idle_seconds)
+            self._schedule_check(self._idle_seconds)
         self._last_needed = self._clock()
 
-    def check(self) -> None:
+    def sleep_if_idle(self) -> None:
         """Let the speakers sleep if they haven't been needed for a while; else check again when they might."""
         if self._last_needed is None:
             return
         left = self._last_needed + self._idle_seconds - self._clock()
         if left > 0:
-            self._check_after(left)
+            self._schedule_check(left)
         else:
             self._silence.stop()
             self._last_needed = None
@@ -61,8 +61,8 @@ class SilentStream:
     """Zeros fed to a player for as long as it runs. Fed from a pipe, not /dev/zero, so the
     player ends with the daemon rather than playing silence on forever."""
 
-    def __init__(self, player: list[str]) -> None:
-        self._player_command = player
+    def __init__(self, player_command: list[str]) -> None:
+        self._player_command = player_command
         self._player: subprocess.Popen[bytes] | None = None
 
     def play(self) -> None:

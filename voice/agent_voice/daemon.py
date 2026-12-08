@@ -109,10 +109,10 @@ class Voice(Protocol):
     def hush(self) -> None: ...
 
 
-class Standby(Protocol):
+class KeepAwake(Protocol):
     def keep_awake(self) -> None: ...
 
-    def check(self) -> None: ...
+    def sleep_if_idle(self) -> None: ...
 
 
 @dataclass
@@ -133,7 +133,7 @@ class Daemon:
         open_microphone: OpenMicrophone,
         start_transcription: StartTranscription,
         voice: Voice,
-        standby: Standby,
+        standby: KeepAwake,
         echo: Echo,
         emit: Callable[[str], None],
         partial_every_seconds: float = PARTIAL_EVERY_SECONDS,
@@ -170,7 +170,7 @@ class Daemon:
                 # Still saying what it was given a while ago: the speakers are in use.
                 if self._speaking is not None:
                     self._standby.keep_awake()
-                self._standby.check()
+                self._standby.sleep_if_idle()
             case Spoken(turn) if turn == self._speaking:
                 # Kept awake from the end of what was said, which may be long after it was given.
                 self._standby.keep_awake()

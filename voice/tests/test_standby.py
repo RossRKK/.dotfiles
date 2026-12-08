@@ -34,7 +34,7 @@ class Harness:
 
     def check_when_due(self) -> None:
         self.now = self.due.pop(0)
-        self.standby.check()
+        self.standby.sleep_if_idle()
 
 
 def test_needed_the_speakers_wake_and_sleep_once_idle():
@@ -80,7 +80,7 @@ def test_the_silent_stream_plays_zeros_until_stopped(tmp_path):
     heard = tmp_path / "heard"
     os.mkfifo(heard)
     # Passes on what it is first given, then plays on.
-    player = [
+    player_command = [
         sys.executable,
         "-c",
         f"import sys; open({str(heard)!r}, 'wb').write(sys.stdin.buffer.read(64)); sys.stdin.buffer.read()",
@@ -89,7 +89,7 @@ def test_the_silent_stream_plays_zeros_until_stopped(tmp_path):
     reader = threading.Thread(target=lambda: got.append(heard.read_bytes()), daemon=True)
     reader.start()
 
-    stream = SilentStream(player)
+    stream = SilentStream(player_command)
     stream.play()
     reader.join(WAIT_SECONDS)
     stream.stop()
@@ -108,8 +108,8 @@ def test_a_silent_stream_whose_player_cannot_start_logs_it_and_carries_on(tmp_pa
 def test_a_silence_player_that_went_is_started_again_when_the_speakers_are_needed(tmp_path):
     started = tmp_path / "started"
     # Counts its starts, then exits at once.
-    player = [sys.executable, "-c", f"open({str(started)!r}, 'a').write('x')"]
-    stream = SilentStream(player)
+    player_command = [sys.executable, "-c", f"open({str(started)!r}, 'a').write('x')"]
+    stream = SilentStream(player_command)
     stream.play()
     stream._player.wait()
     stream.play()

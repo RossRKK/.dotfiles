@@ -49,13 +49,13 @@ def main() -> None:
     server_process, server = start_whisper_server(args.whisper_server, args.model)
     inbox: queue.Queue[Input | None] = queue.Queue()
     piper = PiperVoice.load(args.voice)
-    player = shlex.split(args.play.format(rate=piper.config.sample_rate))
+    player_command = shlex.split(args.play.format(rate=piper.config.sample_rate))
     speaker = Speaker(
         synthesize=lambda text: (chunk.audio_int16_bytes for chunk in piper.synthesize(text)),
-        player=player,
+        player=player_command,
         on_finished=lambda turn: inbox.put(Spoken(turn)),
     )
-    standby = Standby(SilentStream(player), time.monotonic, _idle_checker(inbox))
+    standby = Standby(SilentStream(player_command), time.monotonic, _idle_check_scheduler(inbox))
     daemon = Daemon(
         speech_probability=SileroVoiceActivityDetector(),
         segmenter=Segmenter(),
@@ -139,14 +139,14 @@ def _microphone_opener(command: list[str], inbox: "queue.Queue[Input | None]") -
     return open_microphone
 
 
-def _idle_checker(inbox: "queue.Queue[Input | None]") -> Callable[[float], None]:
-    def check_after(seconds: float) -> None:
+def _idle_check_scheduler(inbox: "queue.Queue[Input | None]") -> Callable[[float], None]:
+    def schedule_check(seconds: float) -> None:
         timer = threading.Timer(seconds, inbox.put, [CheckIdle()])
         # It mustn't keep the daemon from exiting once the editor has gone.
         timer.daemon = True
         timer.start()
 
-    return check_after
+    return schedule_check
 
 
 def _transcription_starter(server: WhisperServer, inbox: "queue.Queue[Input | None]") -> StartTranscription:

@@ -46,7 +46,7 @@ class FakeStandby:
     def keep_awake(self) -> None:
         self.kept_awake += 1
 
-    def check(self) -> None:
+    def sleep_if_idle(self) -> None:
         self.checked += 1
 
 
