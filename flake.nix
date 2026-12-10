@@ -16,8 +16,7 @@
     # Neovide alone, so bumping it rebuilds nothing else (kache follows unstable):
     # 0.16.2 fails to parse the API info of the 0.13 neovim built here.
     nixpkgs-neovide.url = "github:nixos/nixpkgs/nixpkgs-unstable";
-    # Antigravity CLI alone, for the same reason: it moves fast and `agy acp`
-    # (agentic's antigravity-acp) needs a newer one than nixpkgs-unstable's pin.
+    # Antigravity CLI (agy) alone: its ACP server, `agy acp`, needs a newer one than nixpkgs-unstable's pin.
     nixpkgs-antigravity.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     # nvim's plugins and their treesitter parsers alone (nvim-package.nix): stable's
     # froze when 26.05 branched, older than the commits lazy.nvim ran. Bumping it
