@@ -16,6 +16,9 @@
     # Neovide alone, so bumping it rebuilds nothing else (kache follows unstable):
     # 0.16.2 fails to parse the API info of the 0.13 neovim built here.
     nixpkgs-neovide.url = "github:nixos/nixpkgs/nixpkgs-unstable";
+    # Antigravity CLI alone, for the same reason: it moves fast and `agy acp`
+    # (agentic's antigravity-acp) needs a newer one than nixpkgs-unstable's pin.
+    nixpkgs-antigravity.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     # nvim's plugins and their treesitter parsers alone (nvim-package.nix): stable's
     # froze when 26.05 branched, older than the commits lazy.nvim ran. Bumping it
     # rebuilds nothing else: `nix flake update nixpkgs-nvim-plugins` + hms.
@@ -27,9 +30,6 @@
     # Tracks claude-code releases much faster than nixpkgs; update with
     # `nix flake update claude-code` + rebuild.
     claude-code.url = "github:sadjow/claude-code-nix";
-    # Same for gemini-cli, whose nixpkgs package (unstable included) has stalled
-    # far behind upstream; `nix flake update gemini-cli` + rebuild.
-    gemini-cli.url = "github:sadjow/gemini-cli-nix";
     # Rust/C build cache (RUSTC_WRAPPER), not in nixpkgs. `stable` tracks
     # releases; its flake builds with its own rust-overlay toolchain.
     kache = {
@@ -66,7 +66,7 @@
     render-markdown = { url = "github:MeanderingProgrammer/render-markdown.nvim"; flake = false; };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-neovide, home-manager, plasma-manager, claude-code, gemini-cli, kache, neovim, wrappers, ... }@inputs:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-neovide, nixpkgs-antigravity, home-manager, plasma-manager, claude-code, kache, neovim, wrappers, ... }@inputs:
     let
       # pkgs.nvim: the nvim every host runs (nvim-package.nix), with neovim.nix's neovim.
       nvimOverlay = final: prev: {
@@ -93,8 +93,11 @@
             openspec = pkgs-unstable.openspec;
             api-linter = pkgs-unstable.api-linter;
             neovide = nixpkgs-neovide.legacyPackages.${system}.neovide;
+            antigravity-cli = (import nixpkgs-antigravity {
+              inherit system;
+              config.allowUnfree = true;
+            }).antigravity-cli;
             claude-code = claude-code.packages.${system}.default;
-            gemini-cli = gemini-cli.packages.${system}.default;
             kache = kache.packages.${system}.default;
           })
           (import ./neovim.nix {
