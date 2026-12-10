@@ -11,8 +11,7 @@
     # and <script> blocks otherwise); take them from unstable until stable
     # catches up. Same for openspec: 26.05 ships 1.4.1, ten minor
     # releases behind upstream. And api-linter: 26.05 ships 2.3.1, behind
-    # the 2.4 line a work repo's pre-commit hook pins. And gemini-cli:
-    # 26.05 ships 0.42, five releases behind unstable's 0.47.
+    # the 2.4 line a work repo's pre-commit hook pins.
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     # Neovide alone, so bumping it rebuilds nothing else (kache follows unstable):
     # 0.16.2 fails to parse the API info of the 0.13 neovim built here.
@@ -28,6 +27,9 @@
     # Tracks claude-code releases much faster than nixpkgs; update with
     # `nix flake update claude-code` + rebuild.
     claude-code.url = "github:sadjow/claude-code-nix";
+    # Same for gemini-cli, whose nixpkgs package (unstable included) has stalled
+    # far behind upstream; `nix flake update gemini-cli` + rebuild.
+    gemini-cli.url = "github:sadjow/gemini-cli-nix";
     # Rust/C build cache (RUSTC_WRAPPER), not in nixpkgs. `stable` tracks
     # releases; its flake builds with its own rust-overlay toolchain.
     kache = {
@@ -64,7 +66,7 @@
     render-markdown = { url = "github:MeanderingProgrammer/render-markdown.nvim"; flake = false; };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-neovide, home-manager, plasma-manager, claude-code, kache, neovim, wrappers, ... }@inputs:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-neovide, home-manager, plasma-manager, claude-code, gemini-cli, kache, neovim, wrappers, ... }@inputs:
     let
       # pkgs.nvim: the nvim every host runs (nvim-package.nix), with neovim.nix's neovim.
       nvimOverlay = final: prev: {
@@ -90,9 +92,9 @@
             svelte-language-server = pkgs-unstable.svelte-language-server;
             openspec = pkgs-unstable.openspec;
             api-linter = pkgs-unstable.api-linter;
-            gemini-cli = pkgs-unstable.gemini-cli;
             neovide = nixpkgs-neovide.legacyPackages.${system}.neovide;
             claude-code = claude-code.packages.${system}.default;
+            gemini-cli = gemini-cli.packages.${system}.default;
             kache = kache.packages.${system}.default;
           })
           (import ./neovim.nix {
