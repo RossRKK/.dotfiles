@@ -11,7 +11,8 @@
     # and <script> blocks otherwise); take them from unstable until stable
     # catches up. Same for openspec: 26.05 ships 1.4.1, ten minor
     # releases behind upstream. And api-linter: 26.05 ships 2.3.1, behind
-    # the 2.4 line a work repo's pre-commit hook pins.
+    # the 2.4 line a work repo's pre-commit hook pins. And gemini-cli:
+    # 26.05 ships 0.42, five releases behind unstable's 0.47.
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     # Neovide alone, so bumping it rebuilds nothing else (kache follows unstable):
     # 0.16.2 fails to parse the API info of the 0.13 neovim built here.
@@ -89,6 +90,7 @@
             svelte-language-server = pkgs-unstable.svelte-language-server;
             openspec = pkgs-unstable.openspec;
             api-linter = pkgs-unstable.api-linter;
+            gemini-cli = pkgs-unstable.gemini-cli;
             neovide = nixpkgs-neovide.legacyPackages.${system}.neovide;
             claude-code = claude-code.packages.${system}.default;
             kache = kache.packages.${system}.default;

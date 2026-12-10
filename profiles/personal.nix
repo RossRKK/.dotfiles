@@ -1,7 +1,9 @@
-{ config, ... }:
+{ config, pkgs, ... }:
 
 {
   programs.git.settings.user.email = "ross@rosskelso.com";
+
+  home.packages = [ pkgs.gemini-cli ];
 
   home.sessionVariables = {
     NIXOS_OZONE_WL = "1";
