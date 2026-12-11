@@ -262,15 +262,16 @@ end
 --- from nvim starts with it, so a new-name prompt is pre-filled with it.
 M.prefix = "rkk/"
 
---- Where `local_branch`'s worktree is, or is to be made: wherever git already has
---- it checked out, else under `<root>/.worktrees/`.
+--- Where `local_branch`'s worktree is, or is to be made: its owner (M.owners),
+--- else under `<root>/.worktrees/`.
 ---@param root string the main worktree (M.root)
 ---@param local_branch string
----@param worktrees table<string, string> existing worktrees, branch -> path
+---@param owners table<string, string> branch -> the worktree that owns it
 ---@return string
-function M.path(root, local_branch, worktrees)
-  return worktrees[local_branch] or root .. "/.worktrees/" .. M.slug(local_branch)
+function M.path(root, local_branch, owners)
+  return owners[local_branch] or root .. "/.worktrees/" .. M.slug(local_branch)
 end
+
 
 --- Existing worktrees of the repo at `dir` (M.parse_worktrees).
 ---@param dir string
@@ -301,6 +302,79 @@ function M.parse_worktrees(out)
     end
   end
   return branches, detached
+end
+
+local head_log -- defined below its caller
+
+--- Which worktree owns each branch: the one with it checked out, else the
+--- linked worktree that had it checked out last, so an agent that steps off a
+--- branch for a moment still owns it. The main worktree owns only what it has
+--- checked out and the default branch.
+---@param root string the main worktree (M.root)
+---@return table<string, string> branch -> worktree path
+function M.owners(root)
+  local checked_out, detached = existing(root)
+  local logs = {}
+  for _, path in pairs(checked_out) do
+    logs[path] = head_log(path)
+  end
+  for _, wt in ipairs(detached) do
+    logs[wt.path] = head_log(wt.path)
+  end
+  logs[root] = nil
+  local default = git(root, { "symbolic-ref", "--short", "refs/remotes/origin/HEAD" })
+  return M.owners_from(checked_out, logs, root, default and default:match("^[^/]+/(.+)$"))
+end
+
+--- M.owners from what it reads.
+---@param checked_out table<string, string> branch -> the worktree with it checked out now
+---@param logs table<string, string> each linked worktree's path -> its HEAD reflog
+---@param root string the main worktree
+---@param default_branch string?
+---@return table<string, string> branch -> worktree path
+function M.owners_from(checked_out, logs, root, default_branch)
+  local owners, latest = {}, {}
+  for path, log in pairs(logs) do
+    for line in vim.gsplit(log, "\n", { plain = true }) do
+      local time, from, to =
+        line:match("^%x+ %x+ .- (%d+) [+-]%d+\tcheckout: moving from (%S+) to (%S+)$")
+      if time then
+        -- A worktree's first branch is only ever seen being left. Doubled so
+        -- that within one second the branch arrived on beats the one left.
+        for branch, when in pairs({ [from] = 2 * tonumber(time), [to] = 2 * tonumber(time) + 1 }) do
+          if when > (latest[branch] or -1) then
+            owners[branch], latest[branch] = path, when
+          end
+        end
+      end
+    end
+  end
+  for branch, path in pairs(checked_out) do
+    owners[branch] = path
+  end
+  if default_branch then
+    owners[default_branch] = root
+  end
+  return owners
+end
+
+--- A linked worktree's HEAD reflog, read from the file rather than by git:
+--- the hold reads every worktree's on each fetch. Empty when it has none.
+---@param path string
+---@return string
+function head_log(path)
+  local link = io.open(path .. "/.git")
+  local gitdir = link and (link:read("*l") or ""):match("^gitdir: (/.+)$")
+  if link then
+    link:close()
+  end
+  local log = gitdir and io.open(gitdir .. "/logs/HEAD")
+  if not log then
+    return ""
+  end
+  local text = log:read("*a")
+  log:close()
+  return text
 end
 
 ---@param dir string
@@ -393,9 +467,9 @@ function M.target(branch, dir)
   t.resolved = M.resolve(branch, t.locals, remote_refs(root))
   -- A fetch can only turn `x` into `origin/x`, whose local name is still `x`.
   local local_branch = M.local_name(t.resolved or branch, t.locals, t.remotes)
-  local worktrees = existing(root)
-  if not options.agent_worktrees or worktrees[local_branch] then
-    t.path = M.path(root, local_branch, worktrees)
+  local owners = M.owners(root)
+  if not options.agent_worktrees or owners[local_branch] then
+    t.path = M.path(root, local_branch, owners)
     t.kind = vim.fn.isdirectory(t.path) == 1 and "open" or "create"
     return t
   end
@@ -767,7 +841,7 @@ end
 ---@field msg string commit subject
 ---@field time integer committer date, unix time (sort key)
 ---@field date string committer date as shown ("3 days ago")
----@field worktree? string path of an existing worktree for this branch
+---@field worktree? string path of the worktree that owns this branch (M.owners)
 ---@field current? boolean
 ---@field agent? string the worktree's name, when not the branch's (M.agent_of)
 ---@field detached? boolean a detached worktree's row: branch is its short sha
@@ -831,7 +905,8 @@ function M.candidates(root)
   local fmt =
     "%(refname)%09%(refname:short)%09%(objectname:short)%09%(committerdate:unix)%09%(committerdate:relative)%09%(HEAD)%09%(contents:subject)"
   local out = git(root, { "for-each-ref", "--format=" .. fmt, "refs/heads", "refs/remotes" }) or ""
-  local wts, detached = existing(root)
+  local _, detached = existing(root)
+  local owners = M.owners(root)
   local items = {}
   local heads = commits(
     root,
@@ -865,7 +940,7 @@ function M.candidates(root)
         date = date,
         msg = msg,
         current = head == "*",
-        worktree = wts[branch],
+        worktree = owners[branch],
       }
     end
   end
@@ -970,8 +1045,8 @@ function M.detached_target(root, item)
   }
 end
 
---- Ordered candidates (M.order) made picker items. A branch checked out in an
---- agent's worktree carries the agent's name, matched as well as shown, since
+--- Ordered candidates (M.order) made picker items. A branch an agent's
+--- worktree owns carries the agent's name, matched as well as shown, since
 --- agents switch branches and are remembered by name.
 ---@param items worktree.Candidate[]
 ---@param root string the main worktree
@@ -989,7 +1064,7 @@ function M.rows(items, root)
   return items
 end
 
---- The name of the worktree `it` is checked out in, when the branch shown
+--- The name of the worktree that owns `it`, when the branch shown
 --- doesn't already say it: nil for the main checkout and for a worktree named
 --- after its branch (M.slug).
 ---@param it worktree.Candidate

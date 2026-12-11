@@ -375,8 +375,92 @@ describe("worktree.candidates", function()
   end)
 end)
 
+describe("worktree.owners_from", function()
+  --- One HEAD reflog row: a checkout from `from` to `to` at unix `time`.
+  local function moved(time, from, to)
+    return ("%s %s A U Thor <a@u> %d +0000\tcheckout: moving from %s to %s"):format(
+      ("1"):rep(40),
+      ("2"):rep(40),
+      time,
+      from,
+      to
+    )
+  end
+
+  it("gives each branch to the worktree that had it last, arriving or leaving", function()
+    local logs = {
+      ["/wt/a"] = table.concat({ moved(100, "first", "x"), moved(300, "x", "y") }, "\n"),
+      ["/wt/b"] = moved(200, "z", "x"),
+    }
+    assert.same(
+      { first = "/wt/a", x = "/wt/a", y = "/wt/a", z = "/wt/b" },
+      worktree.owners_from({}, logs, "/repo", nil)
+    )
+  end)
+
+  it("within one second, gives the branch to the worktree arriving on it", function()
+    -- Both ways round, as the worktrees are read in no set order.
+    local leaving, arriving = moved(100, "x", "y"), moved(100, "z", "x")
+    local logs = { ["/wt/a"] = leaving, ["/wt/b"] = arriving }
+    assert.equals("/wt/b", worktree.owners_from({}, logs, "/repo", nil).x)
+    logs = { ["/wt/a"] = arriving, ["/wt/b"] = leaving }
+    assert.equals("/wt/a", worktree.owners_from({}, logs, "/repo", nil).x)
+  end)
+
+  it("gives a branch checked out now to its worktree, and the default branch to the main one", function()
+    local logs = { ["/wt/a"] = moved(100, "main", "x") }
+    local owners = worktree.owners_from({ x = "/wt/b", wip = "/repo" }, logs, "/repo", "main")
+    assert.same({ x = "/wt/b", wip = "/repo", main = "/repo" }, owners)
+  end)
+
+  it("ignores rows other than checkouts", function()
+    local logs = { ["/wt/a"] = ("1"):rep(40) .. " " .. ("2"):rep(40) .. " A <a@u> 100 +0000\treset: moving to HEAD" }
+    assert.same({}, worktree.owners_from({}, logs, "/repo", nil))
+  end)
+end)
+
+-- The reflogs read from a real repo's worktrees: the main worktree's own history owns nothing.
+describe("worktree.owners", function()
+  local repo
+
+  local function git(cwd, ...)
+    local cmd = { "git", "-c", "user.name=t", "-c", "user.email=t@t", ... }
+    local res = vim.system(cmd, { cwd = cwd, text = true }):wait()
+    assert(res.code == 0, table.concat(cmd, " ") .. ": " .. (res.stderr or ""))
+  end
+
+  before_each(function()
+    repo = vim.fn.tempname()
+    vim.fn.mkdir(repo, "p")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "init")
+    git(repo, "branch", "feat/x")
+    git(repo, "branch", "feat/y")
+    git(repo, "branch", "visited")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+  end)
+
+  after_each(function()
+    vim.fn.delete(repo, "rf")
+  end)
+
+  it("keeps a branch with the agent worktree that stepped off it", function()
+    local agent = repo .. "/.worktrees/agent"
+    git(repo, "worktree", "add", "-q", agent, "feat/x")
+    git(agent, "switch", "-q", "feat/y")
+    git(repo, "switch", "-q", "visited")
+    git(repo, "switch", "-q", "main")
+    local owners = worktree.owners(worktree.root(repo))
+    assert.equals(vim.uv.fs_realpath(agent), vim.uv.fs_realpath(owners["feat/x"]))
+    assert.equals(vim.uv.fs_realpath(agent), vim.uv.fs_realpath(owners["feat/y"]))
+    assert.is_nil(owners.visited, "the main worktree's own history owns nothing")
+    assert.equals(vim.uv.fs_realpath(repo), vim.uv.fs_realpath(owners.main))
+  end)
+end)
+
 describe("worktree.path", function()
-  it("uses wherever git already has the branch checked out", function()
+  it("uses the worktree that owns the branch", function()
     assert.equals("/elsewhere/x", worktree.path("/repo", "feat/x", { ["feat/x"] = "/elsewhere/x" }))
   end)
 
@@ -453,12 +537,13 @@ describe("worktree.target", function()
     assert.equals(repo .. "/.worktrees/keen-heron", t.path)
   end)
 
-  it("makes a new agent worktree even for a branch another agent's worktree had before", function()
+  it("opens the agent worktree that had the branch last, though it has stepped off it", function()
     git("worktree", "add", "-q", repo .. "/.worktrees/old-agent", "feat/x")
     git("-C", repo .. "/.worktrees/old-agent", "checkout", "-q", "--detach")
     local t = assert(worktree.target("feat/x", repo))
-    assert.equals("create", t.kind)
-    assert.equals(repo .. "/.worktrees/keen-heron", t.path)
+    assert.equals("open", t.kind)
+    assert.equals(vim.uv.fs_realpath(repo .. "/.worktrees/old-agent"), vim.uv.fs_realpath(t.path))
+    assert.is_nil(t.name)
   end)
 
   it("skips a name a worktree directory or Claude's history already has", function()

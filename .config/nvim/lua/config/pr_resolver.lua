@@ -5,30 +5,17 @@ local M = {}
 
 local report_prompt -- defined below its caller
 
---- nitpick's hold: a PR whose branch is checked out in an open workspace tab is being worked on, so
---- no fix is pushed under it.
+--- nitpick's hold: a stack with a branch owned by a worktree open in a tab is being worked on, so no
+--- fix is pushed anywhere in it, as agents move up and down their stacks.
 ---@param pr nitpick.resolver.PR
 ---@param open_tab? fun(dir: string): integer? default config.workspace.find
 ---@return boolean
 function M.held(pr, open_tab)
-  local listed = vim.system({ "git", "-C", pr.dir, "worktree", "list", "--porcelain" }, { text = true }):wait()
-  local path = listed.code == 0 and M.checkout_of(listed.stdout, pr.head_ref) or nil
-  return path ~= nil and (open_tab or require("config.workspace").find)(path) ~= nil
-end
-
---- Where `branch` is checked out, from `git worktree list --porcelain`.
----@param porcelain string
----@param branch string
----@return string?
-function M.checkout_of(porcelain, branch)
-  local path
-  for line in vim.gsplit(porcelain, "\n", { plain = true }) do
-    path = line:match("^worktree (.+)$") or path
-    if line == "branch refs/heads/" .. branch then
-      return path
-    end
-  end
-  return nil
+  local owners = require("util.worktree").owners(pr.dir)
+  open_tab = open_tab or require("config.workspace").find
+  return vim.iter(pr.stack):any(function(branch)
+    return owners[branch] ~= nil and open_tab(owners[branch]) ~= nil
+  end)
 end
 
 --- nitpick's resolver: `issue` to pr-resolver as JSON, its resolution back to `done`.

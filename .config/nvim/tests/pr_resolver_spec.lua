@@ -80,70 +80,58 @@ describe("pr_resolver.report_prompt", function()
   end)
 end)
 
-describe("pr_resolver.checkout_of", function()
-  local listed = table.concat({
-    "worktree /repo",
-    "HEAD aaa",
-    "branch refs/heads/main",
-    "",
-    "worktree /repo/.worktrees/feature",
-    "HEAD bbb",
-    "branch refs/heads/feature",
-    "",
-    "worktree /repo/.worktrees/detached",
-    "HEAD ccc",
-    "detached",
-    "",
-  }, "\n")
-
-  it("finds the worktree a branch is checked out in", function()
-    assert.equals("/repo/.worktrees/feature", pr_resolver.checkout_of(listed, "feature"))
-    assert.equals("/repo", pr_resolver.checkout_of(listed, "main"))
-  end)
-
-  it("has none for a branch not checked out, or only a prefix of one", function()
-    assert.is_nil(pr_resolver.checkout_of(listed, "other"))
-    assert.is_nil(pr_resolver.checkout_of(listed, "feat"))
-  end)
-end)
-
+-- On a real repo: the hold asks util.worktree who owns each branch of the stack.
 describe("pr_resolver.held", function()
   local repo
 
+  local function git(cwd, ...)
+    local cmd = { "git", "-c", "user.name=t", "-c", "user.email=t@t", ... }
+    local res = vim.system(cmd, { cwd = cwd, text = true }):wait()
+    assert(res.code == 0, table.concat(cmd, " ") .. ": " .. (res.stderr or ""))
+  end
+
   before_each(function()
     repo = vim.fn.tempname()
-    vim.fn.system({ "git", "init", "-q", "-b", "main", repo })
-    vim.fn.system({ "git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "start" })
-    vim.fn.system({ "git", "-C", repo, "worktree", "add", "-q", "-b", "feature", repo .. "/feature-tree" })
+    vim.fn.mkdir(repo, "p")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "start")
+    git(repo, "branch", "lower")
+    git(repo, "branch", "upper")
+    git(repo, "branch", "elsewhere")
+    git(repo, "worktree", "add", "-q", repo .. "/agent", "lower")
   end)
 
   after_each(function()
     vim.fn.delete(repo, "rf")
   end)
 
-  local function pr(branch)
-    return vim.tbl_extend("force", PR, { dir = repo, head_ref = branch })
+  local function pr(head, stack)
+    return vim.tbl_extend("force", PR, { dir = repo, head_ref = head, stack = stack })
   end
 
-  it("holds a PR whose branch is checked out in an open tab", function()
-    local asked
-    local held = pr_resolver.held(pr("feature"), function(dir)
-      asked = dir
-      return 1
-    end)
-    assert.is_true(held)
-    assert.equals(vim.uv.fs_realpath(repo .. "/feature-tree"), vim.uv.fs_realpath(asked))
+  --- A tab only on the agent's worktree.
+  local function agent_tab(dir)
+    return vim.uv.fs_realpath(dir) == vim.uv.fs_realpath(repo .. "/agent") and 1 or nil
+  end
+
+  it("holds a PR whose branch an open tab's worktree owns", function()
+    assert.is_true(pr_resolver.held(pr("lower", { "upper", "lower" }), agent_tab))
   end)
 
-  it("lets a PR go whose checkout has no tab, or that isn't checked out", function()
-    local no_tab = function()
+  it("holds every PR in the stack, not only the one the agent is on", function()
+    assert.is_true(pr_resolver.held(pr("upper", { "upper", "lower" }), agent_tab))
+  end)
+
+  it("still holds once the agent has stepped off the stack to another branch", function()
+    git(repo .. "/agent", "switch", "-q", "elsewhere")
+    assert.is_true(pr_resolver.held(pr("lower", { "lower" }), agent_tab))
+  end)
+
+  it("lets a stack go whose owner has no tab, or that no worktree owns", function()
+    assert.is_false(pr_resolver.held(pr("lower", { "lower" }), function()
       return nil
-    end
-    assert.is_false(pr_resolver.held(pr("feature"), no_tab))
-    assert.is_false(pr_resolver.held(pr("elsewhere"), function()
-      return 1
     end))
-    assert.is_false(pr_resolver.held(vim.tbl_extend("force", pr("feature"), { dir = repo .. "/missing" }), function()
+    assert.is_false(pr_resolver.held(pr("upper", { "upper" }), function()
       return 1
     end))
   end)

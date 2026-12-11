@@ -266,37 +266,31 @@ function M.branch_pr(root)
   return entry and report and entry.branch == report.branch and entry.pr or nil
 end
 
---- Switch to the workspace tab whose worktree has `pr`'s branch, else check the
---- PR out in `root`.
+--- Switch to the workspace tab of the worktree that owns `pr`'s branch, else
+--- check the PR out in `root`.
 ---@param root string normalized workspace root
 ---@param pr { head: string, number: integer }
 function M.go_to_pr(root, pr)
+  local worktree = require("util.worktree")
+  local main = worktree.root(root)
+  local owner = main and worktree.owners(main)[pr.head]
+  local tab = owner and require("config.workspace").find(owner)
+  if tab then
+    vim.api.nvim_set_current_tabpage(tab)
+    return
+  end
   vim.system(
-    { "git", "worktree", "list", "--porcelain" },
+    { "gh", "pr", "checkout", tostring(pr.number) },
     { cwd = root, text = true },
-    function(res)
-      vim.schedule(function()
-        local path = res.code == 0 and require("util.worktree").parse_worktrees(res.stdout)[pr.head]
-        local tab = path and require("config.workspace").find(path)
-        if tab then
-          vim.api.nvim_set_current_tabpage(tab)
-          return
-        end
-        vim.system(
-          { "gh", "pr", "checkout", tostring(pr.number) },
-          { cwd = root, text = true },
-          function(out)
-            if out.code ~= 0 then
-              vim.schedule(function()
-                vim.notify(
-                  ("gh pr checkout %d: %s"):format(pr.number, vim.trim(out.stderr or "")),
-                  vim.log.levels.ERROR
-                )
-              end)
-            end
-          end
-        )
-      end)
+    function(out)
+      if out.code ~= 0 then
+        vim.schedule(function()
+          vim.notify(
+            ("gh pr checkout %d: %s"):format(pr.number, vim.trim(out.stderr or "")),
+            vim.log.levels.ERROR
+          )
+        end)
+      end
     end
   )
 end
