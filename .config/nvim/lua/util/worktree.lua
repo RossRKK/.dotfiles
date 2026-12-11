@@ -272,7 +272,6 @@ function M.path(root, local_branch, owners)
   return owners[local_branch] or root .. "/.worktrees/" .. M.slug(local_branch)
 end
 
-
 --- Existing worktrees of the repo at `dir` (M.parse_worktrees).
 ---@param dir string
 ---@return table<string, string> branches, worktree.Detached[] detached
