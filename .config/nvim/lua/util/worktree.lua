@@ -331,7 +331,7 @@ end
 ---@param logs table<string, string> each linked worktree's path -> its HEAD reflog
 ---@param root string the main worktree
 ---@param default_branch string?
----@return table<string, string> branch -> worktree path
+---@return table<string, string> branch -> worktree path, plus the commits detached HEADs were on
 function M.owners_from(checked_out, logs, root, default_branch)
   local owners, latest = {}, {}
   for path, log in pairs(logs) do
