@@ -9,9 +9,12 @@
 return {
   {
     "folke/flash.nvim",
-    event = "VeryLazy", -- load early so f/t/F/T and / get flash's labels too
     ---@type Flash.Config
-    opts = {},
+    opts = {
+      -- Keep f/t/F/T as plain Vim motions: flash's char mode labels and
+      -- multi-line repeats change what ;/, and counts do.
+      modes = { char = { enabled = false } },
+    },
     keys = {
       {
         "s",

@@ -462,7 +462,6 @@ under the cursor — an accepted trade-off. The scope also gives text objects:
 | `s{chars}`    | Jump to any visible match (labels appear; press the label) |
 | `S`           | Select by treesitter node (expand with repeats) |
 | `r` (op-pend) | "Remote" — e.g. `yr{jump}` yanks elsewhere without moving |
-| `f`/`t`/`/`   | Enhanced with jump labels automatically       |
 
 `s` shadows Vim's substitute — use `cl` (char) / `cc` (line) for that.
 
