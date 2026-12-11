@@ -80,7 +80,6 @@ describe("pr_resolver.report_prompt", function()
   end)
 end)
 
--- On a real repo: the hold asks util.worktree who owns each branch of the stack.
 describe("pr_resolver.held", function()
   local repo
 
@@ -109,7 +108,6 @@ describe("pr_resolver.held", function()
     return vim.tbl_extend("force", PR, { dir = repo, head_ref = head, stack_branches = stack })
   end
 
-  --- A tab only on the agent's worktree.
   local function agent_tab(dir)
     return vim.uv.fs_realpath(dir) == vim.uv.fs_realpath(repo .. "/agent") and 1 or nil
   end

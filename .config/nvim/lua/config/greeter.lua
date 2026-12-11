@@ -266,8 +266,7 @@ function M.branch_pr(root)
   return entry and report and entry.branch == report.branch and entry.pr or nil
 end
 
---- Switch to the workspace tab of the worktree that owns `pr`'s branch, else
---- check the PR out in `root`.
+--- Switch to the tab of the worktree owning `pr`'s branch, else check the PR out in `root`.
 ---@param root string normalized workspace root
 ---@param pr { head: string, number: integer }
 function M.go_to_pr(root, pr)

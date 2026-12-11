@@ -262,8 +262,7 @@ end
 --- from nvim starts with it, so a new-name prompt is pre-filled with it.
 M.prefix = "rkk/"
 
---- Where `local_branch`'s worktree is, or is to be made: its owner (M.owners),
---- else under `<root>/.worktrees/`.
+--- Where `local_branch`'s worktree is or will be: its owner, else `<root>/.worktrees/<slug>`.
 ---@param root string the main worktree (M.root)
 ---@param local_branch string
 ---@param owners table<string, string> branch -> the worktree that owns it
@@ -305,10 +304,7 @@ end
 
 local head_log -- defined below its caller
 
---- Which worktree owns each branch: the one with it checked out, else the
---- linked worktree that had it checked out last, so an agent that steps off a
---- branch for a moment still owns it. The main worktree owns only what it has
---- checked out and the default branch.
+--- Each branch's worktree, so an agent that steps off a branch keeps it (M.owners_from).
 ---@param root string the main worktree (M.root)
 ---@return table<string, string> branch -> worktree path
 function M.owners(root)
@@ -324,7 +320,7 @@ function M.owners(root)
   return M.owners_from(checked_out, logs, root, default and default:match("^[^/]+/(.+)$"))
 end
 
---- M.owners from what it reads.
+--- Owners: a branch's checkout, else the linked worktree that had it last, else main for the default.
 ---@param checked_out table<string, string> branch -> the worktree with it checked out now
 ---@param logs table<string, string> each linked worktree's path -> its HEAD reflog
 ---@param root string the main worktree
@@ -337,8 +333,7 @@ function M.owners_from(checked_out, logs, root, default_branch)
       local time, from, to =
         line:match("^%x+ %x+ .- (%d+) [+-]%d+\tcheckout: moving from (%S+) to (%S+)$")
       if time then
-        -- A worktree's first branch is only ever seen being left. Doubled so
-        -- that within one second the branch arrived on beats the one left.
+        -- `from` counts, as a first branch is only seen left; 2t+1 lets arriving beat leaving.
         for branch, event_order in pairs({
           [from] = 2 * tonumber(time),
           [to] = 2 * tonumber(time) + 1,
@@ -359,8 +354,7 @@ function M.owners_from(checked_out, logs, root, default_branch)
   return owners
 end
 
---- A linked worktree's HEAD reflog, read from disk to spare a git process per
---- worktree per call. Empty for the main worktree, whose .git is no link.
+--- A linked worktree's HEAD reflog, read from disk to spare a git process each; "" for main.
 ---@param path string
 ---@return string
 function head_log(path)
@@ -1050,9 +1044,7 @@ function M.detached_target(root, item)
   }
 end
 
---- Ordered candidates (M.order) made picker items. A branch an agent's
---- worktree owns carries the agent's name, matched as well as shown, since
---- agents switch branches and are remembered by name.
+--- Picker items from M.order; an owned branch carries its agent's name, matched too, as agents are remembered by name.
 ---@param items worktree.Candidate[]
 ---@param root string the main worktree
 ---@return worktree.Candidate[]
@@ -1069,9 +1061,7 @@ function M.rows(items, root)
   return items
 end
 
---- The name of the worktree that owns `it`, when the branch shown
---- doesn't already say it: nil for the main checkout and for a worktree named
---- after its branch (M.slug).
+--- The owning worktree's name when the branch doesn't say it: nil for main or a worktree named by M.slug.
 ---@param it worktree.Candidate
 ---@param root string the main worktree
 ---@return string?

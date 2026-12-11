@@ -376,7 +376,6 @@ describe("worktree.candidates", function()
 end)
 
 describe("worktree.owners_from", function()
-  --- One HEAD reflog row: a checkout from `from` to `to` at unix `time`.
   local function checkout_reflog_row(time, from, to)
     return ("%s %s A U Thor <a@u> %d +0000\tcheckout: moving from %s to %s"):format(
       ("1"):rep(40),
@@ -424,7 +423,6 @@ describe("worktree.owners_from", function()
   end)
 end)
 
--- The reflogs read from a real repo's worktrees: the main worktree's own history owns nothing.
 describe("worktree.owners", function()
   local repo
 

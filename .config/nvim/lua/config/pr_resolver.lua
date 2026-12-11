@@ -5,8 +5,7 @@ local M = {}
 
 local report_prompt -- defined below its caller
 
---- nitpick's hold: a stack with a branch owned by a worktree open in a tab is being worked on, so no
---- fix is pushed anywhere in it, as agents move up and down their stacks.
+--- nitpick's hold: no fix is pushed into a stack while a tab's worktree owns any branch of it, as agents move along their stacks.
 ---@param pr nitpick.resolver.PR
 ---@param open_tab? fun(dir: string): integer? default config.workspace.find
 ---@return boolean
