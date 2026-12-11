@@ -437,7 +437,7 @@ function M.open(branch, dir, opts)
 end
 
 ---@class worktree.OpenOpts
----@field on_open? fun(path: string) runs once the worktree is checked out (the tab opens before that)
+---@field on_open? fun(path: string, elsewhere: string?) runs once the worktree is checked out (the tab opens before that); elsewhere: as worktree.Target's
 ---@field background? boolean leave focus where it is (config.workspace's option of that name)
 
 --- Where opening a branch lands, and what has to happen there first.
@@ -445,6 +445,7 @@ end
 ---@field kind "open"|"create" open an existing directory, or make the worktree first
 ---@field path string
 ---@field name? string the agent a new agent worktree is named after
+---@field elsewhere? string what an opened worktree has checked out instead of the branch ("HEAD" when detached)
 ---@field root string the main worktree
 ---@field branch string as picked
 ---@field resolved? string the branch as an existing ref (M.resolve)
@@ -470,6 +471,10 @@ function M.target(branch, dir)
   if not options.agent_worktrees or owners[local_branch] then
     t.path = M.path(root, local_branch, owners)
     t.kind = vim.fn.isdirectory(t.path) == 1 and "open" or "create"
+    if t.kind == "open" then
+      local now = git(t.path, { "rev-parse", "--abbrev-ref", "HEAD" })
+      t.elsewhere = now ~= local_branch and now or nil
+    end
     return t
   end
   local name, name_err = agent_name_for(root)
@@ -486,12 +491,19 @@ end
 function M.go(t, opts)
   local function checked_out()
     if opts.on_open then
-      opts.on_open(t.path)
+      opts.on_open(t.path, t.elsewhere)
     end
   end
 
   M.touch(t.path)
   if t.kind == "open" then
+    if t.elsewhere then
+      vim.notify(
+        M.elsewhere_note(t.branch, t.path, t.elsewhere),
+        vim.log.levels.WARN,
+        { title = "worktree" }
+      )
+    end
     require("config.workspace").open(t.path, { tab = true, background = opts.background })
     return checked_out()
   end
@@ -656,7 +668,25 @@ function M.open_for_agent(branch, cwd)
   vim.schedule(function()
     M.go(target, { background = true })
   end)
-  return vim.json.encode({ path = target.path, name = target.name })
+  return vim.json.encode({
+    path = target.path,
+    name = target.name,
+    note = target.elsewhere and M.elsewhere_note(target.branch, target.path, target.elsewhere),
+  })
+end
+
+--- What happened when `branch` opened in its owner's worktree at `path`, which has `elsewhere` checked out.
+---@param branch string
+---@param path string
+---@param elsewhere string as worktree.Target's
+---@return string
+function M.elsewhere_note(branch, path, elsewhere)
+  local on = elsewhere == "HEAD" and "a detached HEAD" or elsewhere
+  return ("%s belongs to %s, which has %s checked out now"):format(
+    branch,
+    vim.fs.basename(path),
+    on
+  )
 end
 
 --- The linked worktree whose top level is `dir`, or nil for the main checkout,

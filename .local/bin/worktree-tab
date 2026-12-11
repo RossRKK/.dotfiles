@@ -32,6 +32,8 @@ main() {
   if ! path=$(jq -er .path <<<"$opened"); then
     fail "$(jq -r '.error // "nvim gave no answer"' <<<"$opened" 2>/dev/null || echo "$opened")"
   fi
+  # The branch's owner may have another branch checked out: the caller should know.
+  jq -r '.note // empty | "worktree-tab: " + .' <<<"$opened" >&2
 
   local deadline=$((SECONDS + timeout))
   until agent=$(first_live_session "$path"); do

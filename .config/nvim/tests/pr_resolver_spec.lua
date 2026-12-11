@@ -72,6 +72,13 @@ describe("pr_resolver.report_prompt", function()
     assert.falsy(prompt:find("nitpick:answers", 1, true), "only a comment needs answering")
   end)
 
+  it("tells the agent to check the branch out when its tab's worktree is on another", function()
+    local check = { kind = "check", pr = PR, id = "check:lint", name = "lint" }
+    local prompt = pr_resolver.report_prompt(PR, { { issue = check, report = "r" } }, "feature belongs to x")
+    assert.truthy(prompt:find("\n\nfeature belongs to x: check feature out before fixing them.\n", 1, true))
+    assert.falsy(pr_resolver.report_prompt(PR, { { issue = check, report = "r" } }):find("check feature out", 1, true))
+  end)
+
   it("tells the agent how to answer a top-level comment so it clears", function()
     local comment = { kind = "comment", pr = PR, id = "comment:42:T1", pr_node_id = "PR_7", comments = {} }
     local prompt = pr_resolver.report_prompt(PR, { { issue = comment, report = "wants a design call" } })
