@@ -377,7 +377,7 @@ end)
 
 describe("worktree.owners_from", function()
   --- One HEAD reflog row: a checkout from `from` to `to` at unix `time`.
-  local function moved(time, from, to)
+  local function checkout_reflog_row(time, from, to)
     return ("%s %s A U Thor <a@u> %d +0000\tcheckout: moving from %s to %s"):format(
       ("1"):rep(40),
       ("2"):rep(40),
@@ -389,8 +389,8 @@ describe("worktree.owners_from", function()
 
   it("gives each branch to the worktree that had it last, arriving or leaving", function()
     local logs = {
-      ["/wt/a"] = table.concat({ moved(100, "first", "x"), moved(300, "x", "y") }, "\n"),
-      ["/wt/b"] = moved(200, "z", "x"),
+      ["/wt/a"] = table.concat({ checkout_reflog_row(100, "first", "x"), checkout_reflog_row(300, "x", "y") }, "\n"),
+      ["/wt/b"] = checkout_reflog_row(200, "z", "x"),
     }
     assert.same(
       { first = "/wt/a", x = "/wt/a", y = "/wt/a", z = "/wt/b" },
@@ -400,7 +400,7 @@ describe("worktree.owners_from", function()
 
   it("within one second, gives the branch to the worktree arriving on it", function()
     -- Both ways round, as the worktrees are read in no set order.
-    local leaving, arriving = moved(100, "x", "y"), moved(100, "z", "x")
+    local leaving, arriving = checkout_reflog_row(100, "x", "y"), checkout_reflog_row(100, "z", "x")
     local logs = { ["/wt/a"] = leaving, ["/wt/b"] = arriving }
     assert.equals("/wt/b", worktree.owners_from({}, logs, "/repo", nil).x)
     logs = { ["/wt/a"] = arriving, ["/wt/b"] = leaving }
@@ -408,7 +408,7 @@ describe("worktree.owners_from", function()
   end)
 
   it("gives a branch checked out now to its worktree, and the default branch to the main one", function()
-    local logs = { ["/wt/a"] = moved(100, "main", "x") }
+    local logs = { ["/wt/a"] = checkout_reflog_row(100, "main", "x") }
     local owners = worktree.owners_from({ x = "/wt/b", wip = "/repo" }, logs, "/repo", "main")
     assert.same({ x = "/wt/b", wip = "/repo", main = "/repo" }, owners)
   end)

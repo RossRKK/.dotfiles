@@ -331,7 +331,7 @@ end
 ---@param default_branch string?
 ---@return table<string, string> branch -> worktree path, plus the commits detached HEADs were on
 function M.owners_from(checked_out, logs, root, default_branch)
-  local owners, latest = {}, {}
+  local owners, latest_event_order = {}, {}
   for path, log in pairs(logs) do
     for line in vim.gsplit(log, "\n", { plain = true }) do
       local time, from, to =
@@ -339,9 +339,12 @@ function M.owners_from(checked_out, logs, root, default_branch)
       if time then
         -- A worktree's first branch is only ever seen being left. Doubled so
         -- that within one second the branch arrived on beats the one left.
-        for branch, when in pairs({ [from] = 2 * tonumber(time), [to] = 2 * tonumber(time) + 1 }) do
-          if when > (latest[branch] or -1) then
-            owners[branch], latest[branch] = path, when
+        for branch, event_order in pairs({
+          [from] = 2 * tonumber(time),
+          [to] = 2 * tonumber(time) + 1,
+        }) do
+          if event_order > (latest_event_order[branch] or -1) then
+            owners[branch], latest_event_order[branch] = path, event_order
           end
         end
       end
