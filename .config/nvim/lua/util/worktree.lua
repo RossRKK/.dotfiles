@@ -321,7 +321,6 @@ function M.owners(root)
   for _, wt in ipairs(detached) do
     logs[wt.path] = head_log(wt.path)
   end
-  logs[root] = nil
   local default = git(root, { "symbolic-ref", "--short", "refs/remotes/origin/HEAD" })
   return M.owners_from(checked_out, logs, root, default and default:match("^[^/]+/(.+)$"))
 end
@@ -358,8 +357,8 @@ function M.owners_from(checked_out, logs, root, default_branch)
   return owners
 end
 
---- A linked worktree's HEAD reflog, read from the file rather than by git:
---- the hold reads every worktree's on each fetch. Empty when it has none.
+--- A linked worktree's HEAD reflog, read from disk to spare a git process per
+--- worktree per call. Empty for the main worktree, whose .git is no link.
 ---@param path string
 ---@return string
 function head_log(path)
