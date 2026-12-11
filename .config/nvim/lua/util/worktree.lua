@@ -306,7 +306,8 @@ local head_log -- defined below its caller
 
 --- Each branch's worktree, so an agent that steps off a branch keeps it (M.owners_from).
 ---@param root string the main worktree (M.root)
----@return table<string, string> branch -> worktree path
+---@return table<string, string> owners branch -> worktree path
+---@return table<string, string> checked_out, worktree.Detached[] detached as M.parse_worktrees read them
 function M.owners(root)
   local checked_out, detached = existing(root)
   local logs = {}
@@ -317,7 +318,8 @@ function M.owners(root)
     logs[wt.path] = head_log(wt.path)
   end
   local default = git(root, { "symbolic-ref", "--short", "refs/remotes/origin/HEAD" })
-  return M.owners_from(checked_out, logs, root, default and default:match("^[^/]+/(.+)$"))
+  local default_branch = default and default:match("^[^/]+/(.+)$")
+  return M.owners_from(checked_out, logs, root, default_branch), checked_out, detached
 end
 
 --- Owners: a branch's checkout, else the linked worktree that had it last, else main for the default.
@@ -437,7 +439,7 @@ function M.open(branch, dir, opts)
 end
 
 ---@class worktree.OpenOpts
----@field on_open? fun(path: string, elsewhere: string?) runs once the worktree is checked out (the tab opens before that); elsewhere: as worktree.Target's
+---@field on_open? fun(path: string, off_branch_note: string?) runs once the worktree is checked out (the tab opens before that)
 ---@field background? boolean leave focus where it is (config.workspace's option of that name)
 
 --- Where opening a branch lands, and what has to happen there first.
@@ -445,7 +447,7 @@ end
 ---@field kind "open"|"create" open an existing directory, or make the worktree first
 ---@field path string
 ---@field name? string the agent a new agent worktree is named after
----@field elsewhere? string what an opened worktree has checked out instead of the branch ("HEAD" when detached)
+---@field off_branch_note? string M.off_branch_note, for an opened worktree with another checkout
 ---@field root string the main worktree
 ---@field branch string as picked
 ---@field resolved? string the branch as an existing ref (M.resolve)
@@ -467,13 +469,12 @@ function M.target(branch, dir)
   t.resolved = M.resolve(branch, t.locals, remote_refs(root))
   -- A fetch can only turn `x` into `origin/x`, whose local name is still `x`.
   local local_branch = M.local_name(t.resolved or branch, t.locals, t.remotes)
-  local owners = M.owners(root)
+  local owners, checked_out, detached = M.owners(root)
   if not options.agent_worktrees or owners[local_branch] then
     t.path = M.path(root, local_branch, owners)
     t.kind = vim.fn.isdirectory(t.path) == 1 and "open" or "create"
     if t.kind == "open" then
-      local now = git(t.path, { "rev-parse", "--abbrev-ref", "HEAD" })
-      t.elsewhere = now ~= local_branch and now or nil
+      t.off_branch_note = M.off_branch_note(local_branch, t.path, checked_out, detached)
     end
     return t
   end
@@ -491,18 +492,14 @@ end
 function M.go(t, opts)
   local function checked_out()
     if opts.on_open then
-      opts.on_open(t.path, t.elsewhere)
+      opts.on_open(t.path, t.off_branch_note)
     end
   end
 
   M.touch(t.path)
   if t.kind == "open" then
-    if t.elsewhere then
-      vim.notify(
-        M.elsewhere_note(t.branch, t.path, t.elsewhere),
-        vim.log.levels.WARN,
-        { title = "worktree" }
-      )
+    if t.off_branch_note then
+      vim.notify(t.off_branch_note, vim.log.levels.WARN, { title = "worktree" })
     end
     require("config.workspace").open(t.path, { tab = true, background = opts.background })
     return checked_out()
@@ -671,21 +668,31 @@ function M.open_for_agent(branch, cwd)
   return vim.json.encode({
     path = target.path,
     name = target.name,
-    note = target.elsewhere and M.elsewhere_note(target.branch, target.path, target.elsewhere),
+    note = target.off_branch_note,
   })
 end
 
---- What happened when `branch` opened in its owner's worktree at `path`, which has `elsewhere` checked out.
+--- What to say when `branch` opens in the worktree at `path` with something else checked out.
 ---@param branch string
 ---@param path string
----@param elsewhere string as worktree.Target's
----@return string
-function M.elsewhere_note(branch, path, elsewhere)
-  local on = elsewhere == "HEAD" and "a detached HEAD" or elsewhere
+---@param checked_out table<string, string> as M.parse_worktrees read them
+---@param detached worktree.Detached[]
+---@return string? nil when the worktree has `branch`, or git lists no worktree at `path`
+function M.off_branch_note(branch, path, checked_out, detached)
+  local checkout
+  for other, wt in pairs(checked_out) do
+    checkout = wt == path and other or checkout
+  end
+  for _, wt in ipairs(detached) do
+    checkout = wt.path == path and "a detached HEAD" or checkout
+  end
+  if not checkout or checkout == branch then
+    return nil
+  end
   return ("%s belongs to %s, which has %s checked out now"):format(
     branch,
     vim.fs.basename(path),
-    on
+    checkout
   )
 end
 

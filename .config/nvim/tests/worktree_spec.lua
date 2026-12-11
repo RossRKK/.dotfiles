@@ -556,14 +556,14 @@ describe("worktree.target", function()
     assert.equals("open", t.kind)
     assert.equals(vim.uv.fs_realpath(repo .. "/.worktrees/old-agent"), vim.uv.fs_realpath(t.path))
     assert.is_nil(t.name)
-    assert.equals("HEAD", t.elsewhere, "detached")
+    assert.equals("feat/x belongs to old-agent, which has a detached HEAD checked out now", t.off_branch_note)
   end)
 
   it("says which branch the owner's worktree has checked out instead", function()
     git("branch", "feat/y")
     git("worktree", "add", "-q", repo .. "/.worktrees/old-agent", "feat/x")
     git("-C", repo .. "/.worktrees/old-agent", "switch", "-q", "feat/y")
-    assert.equals("feat/y", assert(worktree.target("feat/x", repo)).elsewhere)
+    assert.matches("which has feat/y checked out now$", assert(worktree.target("feat/x", repo)).off_branch_note)
   end)
 
   it("skips a name a worktree directory or Claude's history already has", function()
@@ -577,7 +577,7 @@ describe("worktree.target", function()
     assert.equals("open", t.kind)
     assert.equals(vim.uv.fs_realpath(repo), vim.uv.fs_realpath(t.path))
     assert.is_nil(t.name)
-    assert.is_nil(t.elsewhere)
+    assert.is_nil(t.off_branch_note)
   end)
 
   it("with agent worktrees off, names the worktree after the branch", function()
@@ -589,13 +589,24 @@ describe("worktree.target", function()
   end)
 end)
 
-describe("worktree.elsewhere_note", function()
+describe("worktree.off_branch_note", function()
+  local checked_out = { ["feat/y"] = "/repo/.worktrees/calm-otter", main = "/repo" }
+  local detached = { { path = "/repo/.worktrees/bold-yak", head = ("1"):rep(40) } }
+
   it("names the owner by its worktree and what it has checked out", function()
     assert.equals(
       "feat/x belongs to calm-otter, which has feat/y checked out now",
-      worktree.elsewhere_note("feat/x", "/repo/.worktrees/calm-otter", "feat/y")
+      worktree.off_branch_note("feat/x", "/repo/.worktrees/calm-otter", checked_out, detached)
     )
-    assert.matches("which has a detached HEAD checked out", worktree.elsewhere_note("x", "/w", "HEAD"))
+    assert.matches(
+      "which has a detached HEAD checked out now$",
+      worktree.off_branch_note("feat/x", "/repo/.worktrees/bold-yak", checked_out, detached)
+    )
+  end)
+
+  it("has none for a worktree with the branch, or a directory git lists as no worktree", function()
+    assert.is_nil(worktree.off_branch_note("main", "/repo", checked_out, detached))
+    assert.is_nil(worktree.off_branch_note("feat/x", "/repo/.worktrees/feat-x", checked_out, detached))
   end)
 end)
 

@@ -60,10 +60,9 @@ function M.hand_off(pr, reports)
       return
     end
     worktree.open(pr.head_ref, pr.dir, {
-      on_open = function(path, elsewhere)
-        local note = elsewhere and worktree.elsewhere_note(pr.head_ref, path, elsewhere)
+      on_open = function(_, off_branch_note)
         require("config.agent_chat").new(vim.api.nvim_get_current_tabpage())
-        require("fishmonger").send(report_prompt(pr, reports, note))
+        require("fishmonger").send(report_prompt(pr, reports, off_branch_note))
       end,
     })
   end)
@@ -72,9 +71,9 @@ end
 --- The prompt that hands the reports on, left unsent for a last word.
 ---@param pr nitpick.resolver.PR
 ---@param reports nitpick.resolver.Report[]
----@param elsewhere_note? string worktree.elsewhere_note, when the tab's worktree is on another branch
+---@param off_branch_note? string worktree.off_branch_note, when the tab's worktree is on another branch
 ---@return string
-function report_prompt(pr, reports, elsewhere_note)
+function report_prompt(pr, reports, off_branch_note)
   local lines = {
     ("The push-and-watch resolver couldn't fix these on %s/%s#%d (%s) by itself. Pick them up:"):format(
       pr.owner,
@@ -83,10 +82,10 @@ function report_prompt(pr, reports, elsewhere_note)
       pr.head_ref
     ),
   }
-  if elsewhere_note then
+  if off_branch_note then
     vim.list_extend(
       lines,
-      { "", elsewhere_note .. ": check " .. pr.head_ref .. " out before fixing them." }
+      { "", off_branch_note .. ": check " .. pr.head_ref .. " out before fixing them." }
     )
   end
   for _, report in ipairs(reports) do
