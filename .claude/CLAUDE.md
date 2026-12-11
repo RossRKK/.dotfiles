@@ -74,7 +74,7 @@ Outside nvim, or for smaller tasks use worktrees as usual.
 
 When opening a PR yourself title it "Claude's Blog" I will add my own
 description above that. Always open PRs as draft first. Keep PR descriptions
-brief and to the point.
+brief and to the point. Add a by-line with your session name if you have one.
 
 When commenting on a PR on my behalf always begin the message with "claude 🤖".
 
