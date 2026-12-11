@@ -11,8 +11,7 @@ return {
     "folke/flash.nvim",
     ---@type Flash.Config
     opts = {
-      -- Keep f/t/F/T as plain Vim motions: flash's char mode labels and
-      -- multi-line repeats change what ;/, and counts do.
+      -- Char mode's labels and multi-line repeats change what `;`, `,` and counts do.
       modes = { char = { enabled = false } },
     },
     keys = {
