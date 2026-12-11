@@ -413,6 +413,11 @@ describe("worktree.owners_from", function()
     assert.same({ x = "/wt/b", wip = "/repo", main = "/repo" }, owners)
   end)
 
+  it("leaves the default branch with a linked worktree that has it checked out", function()
+    local owners = worktree.owners_from({ main = "/wt/a", wip = "/repo" }, {}, "/repo", "main")
+    assert.equals("/wt/a", owners.main)
+  end)
+
   it("ignores rows other than checkouts", function()
     local logs = { ["/wt/a"] = ("1"):rep(40) .. " " .. ("2"):rep(40) .. " A <a@u> 100 +0000\treset: moving to HEAD" }
     assert.same({}, worktree.owners_from({}, logs, "/repo", nil))

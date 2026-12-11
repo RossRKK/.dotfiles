@@ -349,11 +349,11 @@ function M.owners_from(checked_out, logs, root, default_branch)
       end
     end
   end
-  for branch, path in pairs(checked_out) do
-    owners[branch] = path
-  end
   if default_branch then
     owners[default_branch] = root
+  end
+  for branch, path in pairs(checked_out) do
+    owners[branch] = path
   end
   return owners
 end
