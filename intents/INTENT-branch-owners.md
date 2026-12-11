@@ -15,5 +15,6 @@ Requirements:
 - [Hold every PR in a stack if any branch of the stack is owned by a worktree with an open tab.]
 - … open tabs are my mental model [of an active agent].
 - [pr-resolver's throwaway worktrees never own a branch.] I hope they're worktrees
+- [When opening a branch lands in its owner's worktree while that is on another branch,] I think we should put a message in the prompt and or pop up a notification saying what happened.
 
 [] and … indicate claude edits
