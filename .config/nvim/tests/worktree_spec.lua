@@ -462,6 +462,15 @@ describe("worktree.owners", function()
     assert.is_nil(owners.visited, "the main worktree's own history owns nothing")
     assert.equals(vim.uv.fs_realpath(repo), vim.uv.fs_realpath(owners.main))
   end)
+
+  it("reads the reflog of a worktree git links by a relative path", function()
+    local agent = repo .. "/.worktrees/agent"
+    git(repo, "-c", "worktree.useRelativePaths=true", "worktree", "add", "-q", agent, "feat/x")
+    assert.matches("^gitdir: %.", vim.fn.readfile(agent .. "/.git")[1])
+    git(agent, "switch", "-q", "feat/y")
+    local owners = worktree.owners(worktree.root(repo))
+    assert.equals(vim.uv.fs_realpath(agent), vim.uv.fs_realpath(owners["feat/x"]))
+  end)
 end)
 
 describe("worktree.path", function()

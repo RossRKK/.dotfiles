@@ -364,9 +364,13 @@ end
 ---@return string
 function head_log(path)
   local link = io.open(path .. "/.git")
-  local gitdir = link and (link:read("*l") or ""):match("^gitdir: (/.+)$")
+  local gitdir = link and (link:read("*l") or ""):match("^gitdir: (.+)$")
   if link then
     link:close()
+  end
+  -- git writes it relative to the worktree under worktree.useRelativePaths.
+  if gitdir and not vim.startswith(gitdir, "/") then
+    gitdir = vim.fs.normalize(path .. "/" .. gitdir)
   end
   local log = gitdir and io.open(gitdir .. "/logs/HEAD")
   if not log then
