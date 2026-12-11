@@ -13,7 +13,7 @@ local report_prompt -- defined below its caller
 function M.held(pr, open_tab)
   local owners = require("util.worktree").owners(pr.dir)
   open_tab = open_tab or require("config.workspace").find
-  return vim.iter(pr.stack):any(function(branch)
+  return vim.iter(pr.stack_branches):any(function(branch)
     return owners[branch] ~= nil and open_tab(owners[branch]) ~= nil
   end)
 end

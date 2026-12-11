@@ -106,7 +106,7 @@ describe("pr_resolver.held", function()
   end)
 
   local function pr(head, stack)
-    return vim.tbl_extend("force", PR, { dir = repo, head_ref = head, stack = stack })
+    return vim.tbl_extend("force", PR, { dir = repo, head_ref = head, stack_branches = stack })
   end
 
   --- A tab only on the agent's worktree.
