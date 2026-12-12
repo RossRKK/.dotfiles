@@ -81,3 +81,30 @@ def test_find_transcript_looks_in_every_project(tmp_path):
 def test_find_transcript_stops_when_there_is_none(tmp_path):
     with pytest.raises(SystemExit):
         find_transcript(tmp_path, "abc")
+
+
+def test_find_transcript_falls_back_to_antigravity_brain(tmp_path):
+    claude_projects = tmp_path / "claude"
+    claude_projects.mkdir()
+    gemini = tmp_path / "gemini"
+    logs = gemini / "antigravity-cli" / "brain" / "conv-1" / ".system_generated" / "logs"
+    logs.mkdir(parents=True)
+    compact = logs / "transcript.jsonl"
+    compact.write_text("")
+    assert find_transcript(claude_projects, "conv-1", gemini) == compact
+    full = logs / "transcript_full.jsonl"
+    full.write_text("")
+    assert find_transcript(claude_projects, "conv-1", gemini) == full
+
+
+def test_user_messages_reads_antigravity_transcripts():
+    lines = [
+        json.dumps({
+            "type": "USER_INPUT",
+            "source": "USER_EXPLICIT",
+            "content": "<USER_REQUEST>\nKeep Peter's filenames.\n</USER_REQUEST>\n<ADDITIONAL_METADATA>time</ADDITIONAL_METADATA>",
+        }),
+        json.dumps({"type": "USER_INPUT", "source": "SYSTEM", "content": "<USER_REQUEST>\nignored\n</USER_REQUEST>"}),
+        json.dumps({"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "agent reply"}),
+    ]
+    assert user_messages(lines) == ["Keep Peter's filenames."]

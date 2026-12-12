@@ -23,7 +23,8 @@ class Piece:
 def main(argv: list[str]) -> int:
     intent_path, session_id = argv[1], argv[2]
     config_dir = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    transcript = find_transcript(config_dir / "projects", session_id)
+    gemini_dir = Path(os.environ.get("GEMINI_CONFIG_DIR") or Path.home() / ".gemini")
+    transcript = find_transcript(config_dir / "projects", session_id, gemini_dir)
     said = user_messages(transcript.read_text().splitlines())
     misquoted = misquoted_pieces(Path(intent_path).read_text(), said)
     for piece in misquoted:
@@ -31,11 +32,20 @@ def main(argv: list[str]) -> int:
     return 1 if misquoted else 0
 
 
-def find_transcript(projects_dir: Path, session_id: str) -> Path:
+def find_transcript(projects_dir: Path, session_id: str, gemini_dir: Path | None = None) -> Path:
     matches = list(projects_dir.glob(f"*/{session_id}.jsonl"))
-    if len(matches) != 1:
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
         sys.exit(f"expected one transcript for session {session_id}, found {len(matches)}")
-    return matches[0]
+    if gemini_dir is not None:
+        for product in ("antigravity-cli", "antigravity", "antigravity-ide"):
+            logs_dir = gemini_dir / product / "brain" / session_id / ".system_generated" / "logs"
+            for name in ("transcript_full.jsonl", "transcript.jsonl"):
+                candidate = logs_dir / name
+                if candidate.is_file():
+                    return candidate
+    sys.exit(f"expected one transcript for session {session_id}, found 0")
 
 
 def misquoted_pieces(intent: str, said: list[str]) -> list[Piece]:
@@ -53,6 +63,13 @@ def user_messages(transcript_lines: list[str]) -> list[str]:
     messages = []
     for line in transcript_lines:
         entry = json.loads(line)
+        # Antigravity transcript entries wrap explicit user turns in <USER_REQUEST>.
+        if entry.get("type") == "USER_INPUT" and entry.get("source") == "USER_EXPLICIT":
+            content = entry.get("content", "")
+            if isinstance(content, str):
+                match = re.search(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", content, flags=re.S)
+                messages.append(match.group(1) if match else content)
+            continue
         # Sub-agent reports, task notifications and commands are user entries too.
         if entry.get("type") != "user" or entry.get("origin", {}).get("kind") != "human":
             continue

@@ -77,6 +77,8 @@ Run, and fix every line it reports until it prints nothing:
 python3 -I "${CLAUDE_SKILL_DIR}/check_quotes.py" <intent file> ${CLAUDE_SESSION_ID}
 ```
 
+Outside Claude Code (e.g. Antigravity), pass the path to `check_quotes.py` alongside this `SKILL.md` and the current conversation ID.
+
 It reports each piece outside brackets and `…` that the user didn't type. Never
 make it pass by bracketing the user's own words.
 
