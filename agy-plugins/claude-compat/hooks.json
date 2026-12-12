@@ -1,0 +1,76 @@
+{
+  "project-claude-compat": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 -I ./hooks/project_claude_compat.py",
+        "timeout": 10
+      }
+    ]
+  },
+  "agent-status": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 -I ./hooks/agent_status.py start",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -I ./hooks/agent_status.py busy",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "ask_question",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I ./hooks/agent_status.py tool",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I ./hooks/agent_status.py ran",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 -I ./hooks/agent_status.py stop",
+        "timeout": 10
+      }
+    ]
+  },
+  "triage-state": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -I ./hooks/triage_state.py",
+        "timeout": 10
+      }
+    ]
+  },
+  "tour-progress": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -I ./hooks/tour_progress.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

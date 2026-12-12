@@ -1,0 +1,6 @@
+{
+  "name": "claude-compat",
+  "displayName": "Claude Code Compatibility",
+  "version": "1.0.0",
+  "description": "Bridges Claude Code project instructions, skills, commands, agents, status, session identity, triage state, and nvim tours into Antigravity."
+}
