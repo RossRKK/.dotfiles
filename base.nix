@@ -216,6 +216,14 @@ in
       ".claude/skills/intent".source = link "claude-skills/intent";
       # Out-of-store so new agent types load without a switch.
       ".claude/agents".source = link "claude-agents";
+      # Antigravity (agy): share Claude's global instructions, skills, subagents and mods.
+      ".gemini/config/AGENTS.md".source = link ".claude/CLAUDE.md";
+      ".gemini/config/skills/post-process".source = link "claude-skills/post-process";
+      ".gemini/config/skills/intent".source = link "claude-skills/intent";
+      ".gemini/config/plugins/claude-compat".source = link "agy-plugins/claude-compat";
+      ".gemini/config/plugins/claude-agents".source = pkgs.callPackage ./agy-agents.nix {
+        agentsDir = ./claude-agents;
+      };
     };
 
   # googleapis' common protos (google/api, google/rpc, google/type, ...) that

@@ -139,6 +139,12 @@
           nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pytest ])) ];
         } "pytest -q -p no:cacheprovider ${./claude-skills/intent}/tests && touch $out";
 
+      checks.x86_64-linux.agy-claude-compat =
+        let pkgs = pkgsLinux "x86_64-linux"; in
+        pkgs.runCommand "agy-claude-compat" {
+          nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pytest ])) ];
+        } "pytest -q -p no:cacheprovider ${./agy-plugins}/claude-compat/tests && touch $out";
+
       homeConfigurations."rossrkk@personal" = home-manager.lib.homeManagerConfiguration {
         pkgs = pkgsLinux "x86_64-linux";
         modules = [
