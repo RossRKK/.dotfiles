@@ -357,6 +357,13 @@ describe("agent_chat.new", function()
       assert.is_nil(require("plugins.agentic")[1].opts.agent_name("acp-unknown"))
     end)
 
+    it("falls back to the status record's name for non-Claude providers", function()
+      new()
+      report("acp-1", nil, { name = "swift-heron" })
+
+      assert.equals("swift-heron", agent_chat.agent_name("acp-1"))
+    end)
+
     describe("after /clear moves its Claude to a new session", function()
       before_each(function()
         new()

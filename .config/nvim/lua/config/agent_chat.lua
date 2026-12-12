@@ -445,12 +445,12 @@ function attach(key, paths)
   return took
 end
 
---- The name the Claude behind ACP session `session_id` goes by, or nil before it has one.
+--- The name the agent behind ACP session `session_id` goes by, or nil before it has one.
 ---@param session_id string?
 ---@return string?
 function M.agent_name(session_id)
   local record = chat_record(session_id)
-  return record and claude_session.name(options.claude_sessions, record.agent_pid)
+  return record and (claude_session.name(options.claude_sessions, record.agent_pid) or record.name)
 end
 
 --- The prompt's title: the agent's name, so its identity sits by the prompt, voice mode's state, then agentic's context and suffix.
