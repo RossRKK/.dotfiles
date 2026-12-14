@@ -1,5 +1,5 @@
 ---
-name: triage-approve
+name: triage
 description: Mark files approved in triage.nvim's branch review, in the reviewer's running nvim. Use when asked to approve files in a review, nitpick or triage.
 ---
 
