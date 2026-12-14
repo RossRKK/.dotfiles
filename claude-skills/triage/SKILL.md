@@ -1,13 +1,13 @@
 ---
 name: triage
-description: Mark files approved in triage.nvim's branch review, in the reviewer's running nvim. Use when asked to approve files in a review, nitpick or triage.
+description: Read and set file decisions (approved, rejected or cleared) in triage.nvim's branch review, in the reviewer's running nvim. Use when asked to approve, reject, untriage or check the review status of files in a review, nitpick or triage.
 ---
 
-# Approve files in triage.nvim
+# Read and set decisions in triage.nvim
 
 triage.nvim (the branch review in nvim, beside nitpick's comments) keeps an
-approved or rejected decision for each changed file. You only mark the files
-the reviewer names. Don't pick files to approve yourself.
+approved or rejected decision for each changed file. Only mark the files the
+reviewer names. Don't decide on a file yourself.
 
 ## Connect
 
@@ -44,18 +44,24 @@ nvim --server "$NVIM" --remote-expr "luaeval('tostring(require(\"triage\").statu
 | `changed` | Not reviewed yet. |
 | `stale` | Approved, then edited again. |
 | `approved` | Already approved. |
-| `rejected`, `revised` | The reviewer rejected it. Leave it unless they say otherwise. |
+| `rejected` | Rejected. |
+| `revised` | Rejected, then edited again. |
 | `nil` | Not part of the review. |
 
-Approve a file, or a directory and every changed file under it:
+Set the decision on a file, or on a directory and every changed file under it.
+Use `"approved"` or `"rejected"` as the first argument, or `nil` to clear the
+decision:
 
 ```sh
 nvim --server "$NVIM" --remote-expr "luaeval('require(\"triage\").mark(\"approved\", _A)', '$abs')"
 ```
 
-`mark` finishes asynchronously, and marks that overlap lose each other's
-decisions. Before marking the next file, wait until this file's status reads
-`approved`. To approve several files, mark the directory that holds them when
-it holds nothing else.
+Don't overturn a decision the reviewer made (for example, approving a
+`rejected` file) unless they ask you to.
 
-Report what you approved and anything you left, with its status.
+`mark` finishes asynchronously, and marks that overlap lose each other's
+decisions. Before marking the next file, wait until this file's status has
+changed. To mark several files, mark the directory that holds them when it holds
+nothing else.
+
+Report what you marked and anything you left, with its status.
