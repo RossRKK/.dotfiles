@@ -1,6 +1,6 @@
 ---
 name: post-process
-description: Post-process a finished change with reviewers who never saw it being written - a check that it meets its INTENT file (writing one from the discussion first if there is none), a code review for bugs and quality, a cheap model saying what every new name and comment means, a comment review, and mutation testing when asked - then apply what they find, renaming every misread name and rewriting every misread comment. Use once a change's implementation and design are complete and committed, before opening or updating its PR, or when asked to "post-process", "polish" or "clean up" a change.
+description: Post-process a finished change with reviewers who never saw it being written - a check that it meets its INTENT file, a code review for bugs and quality, a cheap model saying what every new name and comment means, a comment review, and mutation testing when asked - then apply what they find, renaming every misread name and rewriting every misread comment. Use once a change's implementation and design are complete and committed, before opening or updating its PR, or when asked to "post-process", "polish" or "clean up" a change.
 ---
 
 # Post-process a change
@@ -14,9 +14,7 @@ they find.
 
 The intent is the `UNIMPLEMENTED-INTENT-<topic>.md` or `INTENT-<topic>.md` in an
 `intents/` directory that the change adds, edits, or is about. If there is
-none and this session discussed the design, write one with the `intent` skill
-and commit it, so the change includes it. If there is none and no discussion to
-quote, go on without one and say so in the report.
+none, go on without one and say so in the report.
 
 ## Pin the change
 
