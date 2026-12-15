@@ -42,6 +42,11 @@ return {
         ts_ls = {},
         -- rust_analyzer is owned by rustaceanvim (see rust.lua), not started here.
         svelte = {},
+        -- Roslyn, the server behind VS Code's C# extension, over OmniSharp
+        -- (its predecessor) and csharp-ls. lspconfig opens the nearest .sln,
+        -- else .csproj; loading it needs a dotnet SDK on PATH (the project's
+        -- dev shell), as the runtime the nix package bundles has no MSBuild.
+        roslyn_ls = {},
         yamlls = {},
         jsonls = {},
         terraformls = {},

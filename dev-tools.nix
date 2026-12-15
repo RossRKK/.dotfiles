@@ -42,6 +42,7 @@ pkgs: with pkgs; [
   helm-ls
   nixd
   buf # provides buf_ls (`buf lsp serve`) for .proto
+  roslyn-ls # provides roslyn_ls (Microsoft.CodeAnalysis.LanguageServer) for C#
   api-linter # Google's AIP linter on .proto, run by nvim-lint (plugins/lint.lua)
 
   # Debug adapters (nvim-dap; debugpy is not here because the python adapter

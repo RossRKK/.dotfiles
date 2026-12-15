@@ -121,6 +121,7 @@ in
     "typescript"
     "tsx"
     "rust"
+    "c_sharp"
     "svelte"
     "markdown"
     "markdown_inline"

@@ -10,6 +10,7 @@ return {
         "lua", "vim", "vimdoc", "query",
         "python", "javascript", "typescript", "tsx",
         "rust",
+        "c_sharp",
         "svelte",
         "markdown", "markdown_inline",
         "yaml", "json", "toml",

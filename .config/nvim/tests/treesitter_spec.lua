@@ -55,4 +55,18 @@ describe("treesitter in the nvim under test", function()
     vim.fn.delete(file)
     assert.same({ filetype = "graphql", highlighting = true, error = false }, result)
   end)
+
+  it("highlights a .cs file with the c_sharp parser", function()
+    local file = vim.fn.tempname() .. ".cs"
+    vim.fn.writefile({ "class Greeter {", "  string Greet() => \"hi\";", "}" }, file)
+    local result = in_fresh_nvim([[
+      return {
+        filetype = vim.bo.filetype,
+        highlighting = vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()] ~= nil,
+        error = vim.treesitter.get_parser():parse()[1]:root():has_error(),
+      }
+    ]], file)
+    vim.fn.delete(file)
+    assert.same({ filetype = "cs", highlighting = true, error = false }, result)
+  end)
 end)
