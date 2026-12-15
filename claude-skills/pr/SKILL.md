@@ -1,28 +1,11 @@
 ---
 name: pr
-description: Title and describe a new pull request so a human can review it. Use before opening a PR, or when writing the title or description of one being opened.
+description: Title and describe a new pull request. Use before opening a PR, or when writing the title or description of one being opened.
 ---
-
-# Reviewable pull requests
-
-How to split work into PRs is in CLAUDE.md under "Pull requests". This skill
-covers the title and the description.
 
 ## Title
 
-A reviewer distrusts a title that reads as machine-written, so write it the way
-the repo's people do.
-
-1. Run `gh pr list --state merged --limit 30 --json title,author` and match the
-   style of human-authored titles: prefixes, ticket keys, capitalisation.
-   Where the user's own titles differ from the rest of the repo, follow the
-   user's.
-2. Use the imperative mood ("Retry failed uploads"), about 50 characters, and
-   say what behaviour changes, not which files moved.
-3. Avoid these words and patterns, which mark a title as Claude's:
-   "comprehensive", "robust", "enhance", "streamline", "improve" with no
-   object, "various", em dashes, and restating the diff ("Add FooService class
-   and tests").
+Ask the user for the title with a suggestion. Use the user's title verbatim.
 
 ## Description
 

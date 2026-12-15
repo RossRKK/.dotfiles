@@ -33,11 +33,10 @@ layer-shaped PRs.
 - Each PR leaves main building and passing, so it can merge and bisect alone.
 
 Commit as you go, without being asked: whenever a clear block of work is done (a
-feature with its test, a refactor, a bug fix) commit it. I review agent work
-commit by commit, so each commit should be one reviewable idea with a message
-saying what and why. Keep mechanical changes (moves, renames, formatting,
-generated files) in their own commits, separate from behaviour changes. Never
-commit to the default branch -- branch first. Don't push unless asked.
+feature with its test, a refactor, a bug fix) commit it. Each commit should be
+one reviewable idea with a message saying what and why. Keep mechanical changes
+(moves, renames, formatting, generated files) in their own commits, separate
+from behaviour changes. Never commit to the default branch -- branch first.
 
 When a prototype of a new feature has been built, never use it directly as a
 reference for the new build. The learnings from it can come from the user or
