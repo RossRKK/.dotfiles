@@ -19,8 +19,7 @@ the repo's people do.
    user's.
 2. Use the imperative mood ("Retry failed uploads"), about 50 characters, and
    say what behaviour changes, not which files moved.
-3. Name one change. If the title needs "and" or a comma, the PR is two PRs.
-4. Avoid these words and patterns, which mark a title as Claude's:
+3. Avoid these words and patterns, which mark a title as Claude's:
    "comprehensive", "robust", "enhance", "streamline", "improve" with no
    object, "various", em dashes, and restating the diff ("Add FooService class
    and tests").
@@ -38,11 +37,12 @@ _by <your session name>_ (only if you have one)
 
 <The goal, in one sentence.> <Why we want it, in one sentence.>
 
-**Start here:** [<path>:<line>](<diff link>)
+**Start here:** [<path>:<line>](<diff link>), [<path>:<line>](<diff link>)
 
 **Before:** <what a user or caller observes today, in one sentence>
 **After:** <what they observe once this merges, in one sentence>
 
+**Supporting changes:** <changes the behaviour needs that aren't the behaviour itself, such as image pins, config or a refactor, and why each is needed> (optional)
 **Testing:** <the tests, commands or screenshots that show it works>
 **Out of scope:** <follow-ups this PR deliberately leaves out> (optional)
 **Risk:** <migrations, flags, rollout, rollback or coverage removed> (optional)
@@ -54,8 +54,10 @@ Rules for the content:
 - Before and After describe behaviour someone can observe, not code
   structure. For a test or CI change, say what CI or a developer sees. For a
   refactor, say what becomes possible or simpler.
-- **Start here** is the one line a reviewer should read first, as a path from
-  the repo root and a line number, linked into the PR's diff. The link needs
+- **Start here** lists where a reviewer should begin reading, as paths from
+  the repo root and line numbers, linked into the PR's diff. Give one
+  entrypoint per slice of the change, a path through it that can be read on
+  its own, in the order to read them. Most PRs have one. The link needs
   the PR number, so open the PR, then run
   `diff-link.py OWNER/REPO PR_NUMBER PATH LINE` (beside this file) and add the
   link with `gh pr edit --body-file`.
