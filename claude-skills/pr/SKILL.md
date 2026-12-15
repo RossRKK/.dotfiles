@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Plan, title and describe pull requests so a human can review them. Use before opening or updating a PR, when writing or rewriting a PR title or description, or when planning how to split work into a stack of PRs.
+description: Title and describe a new pull request so a human can review it. Use before opening a PR, or when writing the title or description of one being opened.
 ---
 
 # Reviewable pull requests
@@ -15,6 +15,8 @@ the repo's people do.
 
 1. Run `gh pr list --state merged --limit 30 --json title,author` and match the
    style of human-authored titles: prefixes, ticket keys, capitalisation.
+   Where the user's own titles differ from the rest of the repo, follow the
+   user's.
 2. Use the imperative mood ("Retry failed uploads"), about 50 characters, and
    say what behaviour changes, not which files moved.
 3. Name one change. If the title needs "and" or a comma, the PR is two PRs.
@@ -32,29 +34,31 @@ optional line out rather than writing "None".
 ```markdown
 ## Claude's Blog
 
+_by <your session name>_ (only if you have one)
+
 <The goal, in one sentence.> <Why we want it, in one sentence.>
 
-**Start here:** <the file or commit to read first>. <Which commits are
-mechanical and can be skimmed; where scrutiny is needed.>
+**Start here:** [<path>:<line>](<diff link>)
 
 **Before:** <what a user or caller observes today, in one sentence>
 **After:** <what they observe once this merges, in one sentence>
 
 **Testing:** <the tests, commands or screenshots that show it works>
 **Out of scope:** <follow-ups this PR deliberately leaves out> (optional)
-**Risk:** <migrations, flags, rollout or rollback> (optional)
+**Risk:** <migrations, flags, rollout, rollback or coverage removed> (optional)
 **Depends on:** #<number> (optional)
-
-<by-line with your session name, if you have one>
 ```
 
 Rules for the content:
 
 - Before and After describe behaviour someone can observe, not code
-  structure. If there is no observable change (a refactor), say what becomes
-  possible or simpler.
-- **Start here** names a real path or commit hash, so the reviewer can jump
-  to it.
+  structure. For a test or CI change, say what CI or a developer sees. For a
+  refactor, say what becomes possible or simpler.
+- **Start here** is the one line a reviewer should read first, as a path from
+  the repo root and a line number, linked into the PR's diff. The link needs
+  the PR number, so open the PR, then run
+  `diff-link.py OWNER/REPO PR_NUMBER PATH LINE` (beside this file) and add the
+  link with `gh pr edit --body-file`.
 - **Depends on** lists only PRs that must merge first. Never list later PRs:
   they don't exist when this one is written, and the line goes stale.
 - Link the Google AIPs the change follows (https://google.aip.dev/<number>).
