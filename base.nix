@@ -214,12 +214,14 @@ in
       # Not under the repo's .claude/: that would also load it as a project skill here.
       ".claude/skills/post-process".source = link "claude-skills/post-process";
       ".claude/skills/triage".source = link "claude-skills/triage";
+      ".claude/skills/pr".source = link "claude-skills/pr";
       # Out-of-store so new agent types load without a switch.
       ".claude/agents".source = link "claude-agents";
       # Antigravity (agy): share Claude's global instructions, skills, subagents and mods.
       ".gemini/config/AGENTS.md".source = link ".claude/CLAUDE.md";
       ".gemini/config/skills/post-process".source = link "claude-skills/post-process";
       ".gemini/config/skills/triage".source = link "claude-skills/triage";
+      ".gemini/config/skills/pr".source = link "claude-skills/pr";
       ".gemini/config/plugins/claude-compat".source = link "agy-plugins/claude-compat";
       ".gemini/config/plugins/claude-agents".source = pkgs.callPackage ./agy-agents.nix {
         agentsDir = ./claude-agents;

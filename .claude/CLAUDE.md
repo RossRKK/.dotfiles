@@ -18,6 +18,20 @@ use established libraries.
 
 When using stacked PRs always rebase. We can force push to published branches.
 
+# Pull requests
+
+Plan the PR stack before writing code; splitting a finished branch gives
+layer-shaped PRs.
+
+- Each PR adds one behaviour someone can observe, and every line in it is used
+  by that behaviour or its tests. No PRs of unused utilities or a lone DAL.
+- Prefer thin end-to-end slices: first one path through every layer, then
+  widen it. A layer-only PR is fine only when its interface is already fixed
+  by a spec.
+- Aim for under ~400 changed lines (excluding generated files and lockfiles);
+  past that, reviewers find fewer defects.
+- Each PR leaves main building and passing, so it can merge and bisect alone.
+
 Commit as you go, without being asked: whenever a clear block of work is done (a
 feature with its test, a refactor, a bug fix) commit it. I review agent work
 commit by commit, so each commit should be one reviewable idea with a message
@@ -72,9 +86,8 @@ Outside nvim, or for smaller tasks use worktrees as usual.
 
 # Attribution
 
-When opening a PR yourself title it "Claude's Blog" I will add my own
-description above that. Always open PRs as draft first. Keep PR descriptions
-brief and to the point. Add a by-line with your session name if you have one.
+Before opening a PR or writing its title or description, use the pr skill.
+Always open PRs as draft first.
 
 When commenting on a PR on my behalf always begin the message with "claude 🤖".
 
