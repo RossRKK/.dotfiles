@@ -25,10 +25,21 @@ _by <your session name>_ (only if you have one)
 **Before:** <what a user or caller observes today, in one sentence>
 **After:** <what they observe once this merges, in one sentence>
 
-**Supporting changes:** <changes the behaviour needs that aren't the behaviour itself, such as image pins, config or a refactor, and why each is needed> (optional)
-**Testing:** <the tests, commands or screenshots that show it works>
+**Supporting changes** (optional)
+- <change>: <why the behaviour needs it>
+
+**Verified**
+- <test, command or screenshot>: <what it showed>
+
+**Not verified** (optional)
+- <what the verification doesn't prove>
+
+**Risk** (optional)
+- Rollout: <order, pins, flags, migrations or rollback>
+- Coverage removed: <tests dropped, and what covers their rules now>
+- Unknowns: <assumptions not confirmed, such as a root cause>
+
 **Out of scope:** <follow-ups this PR deliberately leaves out> (optional)
-**Risk:** <migrations, flags, rollout, rollback or coverage removed> (optional)
 **Depends on:** #<number> (optional)
 ```
 
@@ -44,6 +55,13 @@ Rules for the content:
   the PR number, so open the PR, then run
   `diff-link.py OWNER/REPO PR_NUMBER PATH LINE` (beside this file) and add the
   link with `gh pr edit --body-file`.
+- **Supporting changes** are changes the behaviour needs but that aren't the
+  behaviour itself, such as image pins, config or a refactor. If removing one
+  would remove the behaviour, it belongs in Before and After instead.
+- **Verified** lists only what was run and what it showed. Whatever that
+  doesn't prove, such as a fix for a flake that was never reproduced, goes in
+  **Not verified**.
+- **Risk** uses only the sub-labels that apply.
 - **Depends on** lists only PRs that must merge first. Never list later PRs:
   they don't exist when this one is written, and the line goes stale.
 - Link the Google AIPs the change follows (https://google.aip.dev/<number>).
