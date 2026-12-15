@@ -20,20 +20,24 @@ export const register: Register = (on) => {
   })
 }
 
-// The name session <previous> went by, recorded again on its successor, and a colour other than the one its process held.
+// The session's standing role, else the name session <previous> went by, recorded again on its successor, and a colour other than the one its process held.
 async function successor($: EngineInterface, previous: string): Promise<Identity> {
   return {
-    name: (await output($, ['recorded', 'title', previous])) ?? (await output($, ['session-name', previous])),
+    name:
+      (await output($, ['role-name'])) ??
+      (await output($, ['recorded', 'title', previous])) ??
+      (await output($, ['session-name', previous])),
     colour: await output($, ['claim-colour', '--fresh']),
   }
 }
 
-// A title session <id>'s transcript holds is kept, and the colour it last had asked for again.
+// The session's standing role, else a title session <id>'s transcript holds, is kept, and the colour it last had asked for again.
 async function discover($: EngineInterface, id: string): Promise<Identity> {
   const title = await output($, ['recorded', 'title', id])
   const previous = await output($, ['recorded', 'colour', id])
+  const name = (await output($, ['role-name'])) ?? title ?? (await output($, ['session-name', id]))
   return {
-    name: title ? undefined : await output($, ['session-name', id]),
+    name: name === title ? undefined : name,
     colour: await output($, ['claim-colour', ...(previous ? [previous] : [])]),
   }
 }

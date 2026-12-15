@@ -320,7 +320,8 @@ that terminal's tab and agent-view row in the same colour as its prompt bar.
 
 Terminal 1's Claude, chat or TUI, runs with `WORKSPACE_TERMINAL=1`, and in the checkouts
 listed in `~/.config/claude-roles` (`<checkout> <role>` per line, kept out of
-this repo) it gets a fixed name: in `~/.dotfiles` it is **dotty**. Everywhere
+this repo) it gets a fixed name, over any it was resumed or cleared with: in
+`~/.dotfiles` it is **dotty**. Everywhere
 else, worktrees included, it keeps its pet name.
 
 Agents run `worktree-tab <branch>` instead of making worktrees themselves: it

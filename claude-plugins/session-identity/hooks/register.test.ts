@@ -97,3 +97,30 @@ test('a script that fails leaves that part as Claude has it', async ($, on) => {
   await clock.settle()
   expect(ran).toEqual(['/rename loyal-fly'])
 })
+
+// What role-name prints for terminal 1 of a checkout with a standing role.
+const ROLE = { 'role-name': 'dotty\n' }
+
+test('a session in a standing role takes it over the title its transcript has', async ($, on) => {
+  const { ran, clock } = engine(on, { ...NAMED, ...ROLE })
+
+  await $.session.start(START)
+  await clock.settle()
+  expect(ran).toEqual(['/rename dotty', '/color blue'])
+})
+
+test('a session already titled with its role is not renamed', async ($, on) => {
+  const { ran, clock } = engine(on, { ...NAMED, 'recorded title': 'dotty\n', ...ROLE })
+
+  await $.session.start(START)
+  await clock.settle()
+  expect(ran).toEqual(['/color blue'])
+})
+
+test('a /clear in a standing role takes the role over the cleared title', async ($, on) => {
+  const { ran, clock } = engine(on, { ...NAMED, ...CLEARED, ...ROLE })
+
+  await $.command.run(typed('clear'))
+  await clock.settle()
+  expect(ran).toEqual(['/clear', '/rename dotty', '/color green'])
+})
