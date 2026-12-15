@@ -9,8 +9,8 @@ Challenge my assumptions. Do not assume that the way the code works is the same
 as how the code should work.
 
 When designing APIs always follow the Google AIPs
-https://google.aip.dev/general. When referencing them is PRs and other docs link
-to them.
+<https://google.aip.dev/general>. When referencing them is PRs and other docs
+link to them.
 
 Always consider prior art. When discussing designs always consider previous well
 known implementations. When using common algorithms like hash functions always
@@ -25,9 +25,9 @@ layer-shaped PRs.
 
 - Each PR adds one behaviour someone can observe, and every line in it is used
   by that behaviour or its tests. No PRs of unused utilities or a lone DAL.
-- Prefer thin end-to-end slices: first one path through every layer, then
-  widen it. A layer-only PR is fine only when its interface is already fixed
-  by a spec.
+- Prefer thin end-to-end slices: first one path through every layer, then widen
+  it. A layer-only PR is fine only when its interface is already fixed by a
+  spec.
 - Aim for under ~400 changed lines (excluding generated files and lockfiles);
   past that, reviewers find fewer defects.
 - Each PR leaves main building and passing, so it can merge and bisect alone.
@@ -50,7 +50,7 @@ that are no longer needed should be renamed to have the prefix
 You should always enumerate and read all files you plan on changing before
 making any edits.
 
-# Environment
+## Environment
 
 This is nixos (at work on WSL). That means you can install new tools using
 nix-shell on the fly. My editor is neovim, my neovim config is managed by
@@ -74,7 +74,7 @@ places (a tour of a change, "everywhere we do X"), use the tour tool.
 
 When you make a change create a tour to explain it.
 
-# Worktrees
+## Worktrees
 
 Inside nvim (`$NVIM` set) if I ask you to send a task to a new peer agent: run
 `worktree-tab <branch>` from the repo. It opens the worktree as an nvim tab and
@@ -83,14 +83,14 @@ SendMessage the peer agent the task, since it has none of your context.
 
 Outside nvim, or for smaller tasks use worktrees as usual.
 
-# Attribution
+## Attribution
 
 Before opening a PR or writing its title or description, use the pr skill.
 Always open PRs as draft first.
 
 When commenting on a PR on my behalf always begin the message with "claude 🤖".
 
-# Code I don't want
+## Code I don't want
 
 When I push back on something that is a class of problem -- in a review, a PR
 comment or a conversation -- add a one-line entry here with a short why.
@@ -123,38 +123,38 @@ comment or a conversation -- add a one-line entry here with a short why.
 - Specs that name their consumers. A spec states what the service promises any
   client, not who calls it or why.
 
-# Code I do want
+## Code I do want
 
 Prefer composition over inheritance.
 
 Support distributed tracing and logging.
 
-## Layout
+### Layout
 
 Prefer top down function definitions: have higher level functions that establish
 the context of what is going on at the top of the file with lower level
 functions towards the bottom.
 
-## Minimising Complexity
+### Minimising Complexity
 
 Code should be minimally complex as it can be while achieving the goal.
 Especially in areas of code with significant impact. Consider if the benefit to
 the business warrants the extra complexity. For example, don't add caching
 layers to non-performance critical code.
 
-## Testable and extendable
+### Testable and extendable
 
 The code we write must be easily testable (in particular, constructors should be
 provided with complex members of the class we're instanciating). It should be
 easy to extend when a real need arises - which means simple and well-factored,
 not pre-built extension points.
 
-## No circular dependencies
+### No circular dependencies
 
 There shall be no circular dependencies, ever. That's it, no ifs, no buts, no
 debates. You can disagree, in your head, in silence.
 
-## Storage abstraction
+### Storage abstraction
 
 When an application interacts with data storage (e.g. postgres, kube API, etc.),
 it must do so through an abstraction layer that completely encapsulates all
@@ -162,7 +162,7 @@ storage concerns. It should expose an API that is using types meaningful for the
 business logic. No implementation details of the storage technology being used
 shall leak through the API.
 
-## Tasteful code
+### Tasteful code
 
 Follow Linus Torvalds' principles when it comes to write code with "good taste":
 "Linus Torvalds' concept of "good taste" in programming refers to writing code
@@ -170,14 +170,14 @@ that completely eliminates awkward special cases and edge-condition if
 statements by looking at the data structure from a more clever, unified
 perspective."
 
-## Cognitive load limitation
+### Cognitive load limitation
 
 Make sure that understanding the code doesn't require a lot of uncodified
 context about the wider application. That means functions should be short with
 explicit and complete parameters list and that API are thought through so that
 someone can focus on a specific area of the code knowing exactly what to expect.
 
-## Layering the software
+### Layering the software
 
 In general, any service has 3 layers, from top to bottom: API, Business Logic,
 Storage. The types used to cross from one layer to the next should be meaningful
