@@ -17,7 +17,6 @@ from pathlib import Path
 from .daemon import (
     CheckIdle,
     Daemon,
-    Echo,
     Frame,
     Input,
     MicrophoneEnded,
@@ -63,7 +62,6 @@ def main() -> None:
         start_transcription=_transcription_starter(server, inbox),
         voice=speaker,
         standby=standby,
-        echo=Echo(args.echo),
         emit=emit,
     )
     threading.Thread(target=_read_commands, args=(inbox, emit), daemon=True).start()
@@ -91,13 +89,6 @@ def _arguments() -> argparse.Namespace:
         required=True,
         help="command playing 16-bit mono raw PCM from stdin at {rate} Hz, e.g. 'pw-play --rate {rate} "
         "--channels 1 --format s16 -'; two run at once, one playing silence to keep the speakers awake",
-    )
-    parser.add_argument(
-        "--echo",
-        choices=[echo.value for echo in Echo],
-        default=Echo.MUTED.value,
-        help="'cancelled' when the recorder takes the speakers' sound out, so talking over the voice hushes it; "
-        "else the microphone is 'muted' while it speaks",
     )
     return parser.parse_args()
 

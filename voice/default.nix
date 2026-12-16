@@ -59,8 +59,6 @@ python3Packages.buildPythonApplication {
           "${voice}/en_GB-northern_english_male-medium.onnx"
           "--play"
           play
-          "--echo"
-          "muted"
         ]
       )
     }
