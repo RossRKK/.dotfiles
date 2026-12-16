@@ -70,7 +70,7 @@ describe("<leader>ya", function()
   end)
 
   after_each(function()
-    vim.cmd("bwipeout!")
+    vim.cmd("silent! %bwipeout!")
     package.loaded["fishmonger"] = nil
   end)
 
@@ -91,10 +91,39 @@ describe("<leader>ya", function()
     assert.equals("n", vim.fn.mode())
   end)
 
-  it("sends nothing from a buffer with no file", function()
+  -- An agent's chat is a named nofile buffer: its name is no path the agent can read.
+  describe("in a buffer with no file", function()
+    before_each(function()
+      vim.cmd("enew!")
+      vim.bo.buftype = "nofile"
+      vim.api.nvim_buf_set_name(0, "Agentic Chat")
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "  **one** `x`  ", "", "    two", "  three" })
+    end)
+
+    it("quotes the cursor line, trimmed, with a blank line to type on", function()
+      press("<leader>ya")
+      assert.same({ "> **one** `x`\n\n" }, sent)
+    end)
+
+    it("quotes a linewise selection's lines, their common indent off", function()
+      vim.api.nvim_win_set_cursor(0, { 4, 0 })
+      press("Vkkk<leader>ya")
+      assert.same({ "> **one** `x`\n>\n>   two\n> three\n\n" }, sent)
+      assert.equals("n", vim.fn.mode())
+    end)
+
+    it("quotes only the text a charwise selection covers", function()
+      vim.api.nvim_win_set_cursor(0, { 1, 2 })
+      press("v6l<leader>ya")
+      assert.same({ "> **one**\n\n" }, sent)
+    end)
+  end)
+
+  it("quotes the line of an unnamed buffer", function()
     vim.cmd("enew!")
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "draft" })
     press("<leader>ya")
-    assert.same({}, sent)
+    assert.same({ "> draft\n\n" }, sent)
   end)
 end)
 

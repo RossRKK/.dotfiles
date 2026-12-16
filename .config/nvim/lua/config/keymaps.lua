@@ -356,18 +356,41 @@ end, { desc = "Yank open file path:line" })
 -- <leader>ya ("yank to agent"): <leader>yl's path:line, typed straight into the
 -- side terminal's prompt (fishmonger.send) and left unsubmitted, so you write
 -- your comment on that line to the agent right there. From visual mode the
--- selection's lines go as path:first-last. No register is touched.
+-- selection's lines go as path:first-last. A buffer with no file behind it (an
+-- agent's chat, help, a scratch buffer) has no path the agent could read, so
+-- its line, or the selected text, goes as a markdown quote instead. No register
+-- is touched.
+local quote
 map({ "n", "x" }, "<leader>ya", function()
-  local first, last = vim.fn.line("."), nil
-  if vim.fn.mode():match("^[vV\22]") then
-    last = vim.fn.line("v")
+  local mode = vim.fn.mode():sub(1, 1)
+  local visual = mode:match("[vV\22]") ~= nil
+  local first, last = vim.fn.line("."), visual and vim.fn.line("v") or nil
+  local lines = visual and vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = mode })
+    or { vim.fn.getline(".") }
+  if visual then
     vim.cmd("normal! \27") -- leave visual so the terminal opens in a clean state
   end
-  local ref = file_ref(first, last)
-  if ref then
-    require("fishmonger").send(ref .. " ")
+  local is_file = vim.bo.buftype == "" and vim.api.nvim_buf_get_name(0) ~= ""
+  require("fishmonger").send(is_file and file_ref(first, last) .. " " or quote(lines))
+end, { desc = "Send path:line, or a quote of a chat's text, to the side terminal (agent)" })
+
+--- `lines` as a markdown quote with a blank line after it to type on, their
+--- common indent and trailing space taken off.
+---@param lines string[]
+---@return string
+function quote(lines)
+  local indent = math.huge
+  for _, line in ipairs(lines) do
+    if line:find("%S") then
+      indent = math.min(indent, #line:match("^%s*"))
+    end
   end
-end, { desc = "Send path:line to the side terminal (agent)" })
+  local quoted = vim.tbl_map(function(line)
+    local text = line:sub(indent + 1):gsub("%s+$", "")
+    return text == "" and ">" or "> " .. text
+  end, lines)
+  return table.concat(quoted, "\n") .. "\n\n"
+end
 
 map("n", "<leader>N", function()
   vim.wo.relativenumber = not vim.wo.relativenumber

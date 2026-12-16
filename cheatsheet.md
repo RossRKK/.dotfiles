@@ -433,7 +433,7 @@ terminal 1 comes back: other terminals' jobs and the open files don't.
 | `Space+o` | Open the path in a register in the main window (`"a Space+o` for register a; bare = clipboard) |
 | `Space+yf` | Yank the open **file's** path (jumps back via `gf` / `Space+o`) |
 | `Space+yl` | Yank the open file's `path:line` at cursor |
-| `Space+ya` | Type `path:line` (visual: `path:a-b`) into the side terminal, unsubmitted — comment to the agent |
+| `Space+ya` | Type `path:line` (visual: `path:a-b`) into the side terminal, unsubmitted — comment to the agent; from a chat or other fileless buffer, the line (visual: the selection) as a `>` quote |
 | `K`  | Hover docs                               |
 
 The file-path yanks (`Space+yf` / `Space+yl`) and `Space+o` are register-aware:
