@@ -47,13 +47,16 @@ local listening
 local reading_aloud
 --- The prose of that chat's reply being read aloud.
 local narration = require("util.narration").new()
+--- The sentences of that reply read so far, to read again when asked.
+---@type string[]
+local reply_read = {}
 --- Spelling context for what is said in the chat listened to, as of now.
 ---@type fun(): string
 local vocabulary = function()
   return ""
 end
 
-local receive, dictate, render, ensure_daemon, stop_listening, stop_reading, show_heard, hints, heeded, speak, wake -- defined below their callers
+local receive, dictate, render, ensure_daemon, stop_listening, stop_reading, show_heard, hints, heeded, speak, wake, read_from_reply -- defined below their callers
 
 local heard_ns = vim.api.nvim_create_namespace("voice_heard")
 
@@ -106,7 +109,7 @@ function M.toggle_reading(key)
   end
   local previous = reading_aloud
   daemon.send({ type = "hush" })
-  reading_aloud, narration = key, require("util.narration").new()
+  reading_aloud, narration, reply_read = key, require("util.narration").new(), {}
   render(previous)
   render(key)
 end
@@ -129,7 +132,7 @@ function M.reply(key, text)
   if reading_aloud == key and daemon then
     wake()
     for _, sentence in ipairs(narration:push(text)) do
-      speak(sentence)
+      read_from_reply(sentence)
     end
   end
 end
@@ -141,7 +144,7 @@ function M.reply_ended(key)
   if reading_aloud == key and daemon then
     wake()
     for _, sentence in ipairs(narration:finish()) do
-      speak(sentence)
+      read_from_reply(sentence)
     end
   end
 end
@@ -160,9 +163,45 @@ end
 function M.prompted(key)
   if reading_aloud == key and daemon then
     daemon.send({ type = "hush" })
-    narration = require("util.narration").new()
+    narration, reply_read = require("util.narration").new(), {}
     wake()
   end
+end
+
+--- Read `text` aloud now, in place of whatever is being read; in no chat's name, so it needn't be
+--- reading aloud.
+---@param text string
+function M.say(text)
+  if not ensure_daemon() then
+    return
+  end
+  daemon.send({ type = "hush" })
+  wake()
+  speak(text)
+end
+
+--- Read the reply read aloud so far again from its start, as when it was cut off.
+function M.say_again()
+  if #reply_read == 0 then
+    vim.notify("Voice mode has no reply to read again", vim.log.levels.INFO)
+    return
+  end
+  M.say(table.concat(reply_read, " "))
+end
+
+--- Stop reading aloud what is being read, leaving reading aloud on.
+function M.hush()
+  if daemon then
+    daemon.send({ type = "hush" })
+  end
+end
+
+--- An operatorfunc (g@): read aloud the text the motion or visual selection just covered.
+---@param kind "line"|"char"|"block"
+function M.say_region(kind)
+  local mode = ({ line = "V", char = "v", block = "\22" })[kind]
+  local lines = vim.fn.getregion(vim.fn.getpos("'["), vim.fn.getpos("']"), { type = mode })
+  M.say(table.concat(lines, "\n"))
 end
 
 --- What voice mode is doing for chat `key`, for its prompt's title; nil when it is off there.
@@ -221,6 +260,13 @@ end
 function speak(text)
   assert(daemon)
   daemon.send({ type = "speak", text = require("util.pronunciation").respell(text) })
+end
+
+--- Read `sentence` of the reply being read aloud, keeping it to read again.
+---@param sentence string
+function read_from_reply(sentence)
+  reply_read[#reply_read + 1] = sentence
+  speak(sentence)
 end
 
 --- A sleeping Bluetooth headset clips the start of speech, so wake it before a reply is read.

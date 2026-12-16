@@ -389,3 +389,65 @@ describe("voice.daemon_command", function()
     assert.equals("agent-voice", cmd[#cmd])
   end)
 end)
+
+describe("reading text aloud on demand", function()
+  before_each(fresh)
+
+  local function spoken()
+    return vim.iter(sent)
+      :filter(function(command)
+        return command.type == "speak"
+      end)
+      :map(function(command)
+        return command.text
+      end)
+      :totable()
+  end
+
+  it("hushes what is being read and reads the text, respelled, starting the daemon if need be", function()
+    voice.say("Bumped nixpkgs.")
+
+    assert.equals(1, started)
+    assert.same({ "hush", "wake", "speak" }, vim.tbl_map(function(command)
+      return command.type
+    end, sent))
+    assert.same({ "Bumped nix packages." }, spoken())
+  end)
+
+  it("reads the lines or characters a motion covered", function()
+    vim.cmd("enew")
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "First line.", "Second line here." })
+    vim.api.nvim_buf_set_mark(0, "[", 1, 0, {})
+    vim.api.nvim_buf_set_mark(0, "]", 2, 0, {})
+    voice.say_region("line")
+    vim.api.nvim_buf_set_mark(0, "[", 2, 7, {})
+    vim.api.nvim_buf_set_mark(0, "]", 2, 10, {})
+    voice.say_region("char")
+
+    assert.same({ "First line.\nSecond line here.", "line" }, spoken())
+  end)
+
+  it("reads the reply read aloud so far again from its start, until the next prompt", function()
+    voice.toggle_reading(1)
+    voice.reply(1, "Found it. Fixing ")
+    voice.say_again()
+    assert.same({ "Found it.", "Found it." }, spoken())
+
+    voice.prompted(1)
+    local notified
+    local notify = vim.notify
+    vim.notify = function(message) ---@diagnostic disable-line: duplicate-set-field
+      notified = message
+    end
+    voice.say_again()
+    vim.notify = notify
+    assert.matches("no reply", notified)
+  end)
+
+  it("hushes what is being read, leaving reading aloud on", function()
+    voice.toggle_reading(1)
+    voice.hush()
+    assert.same({ type = "hush" }, sent[#sent])
+    assert.matches("reading aloud", voice.label(1))
+  end)
+end)
