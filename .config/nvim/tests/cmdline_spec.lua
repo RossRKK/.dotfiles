@@ -1,5 +1,3 @@
--- The cmdline under the full config: noice's popup in the middle of the screen,
--- completion shown as you type, and <Up> still walking history.
 -- Drives a child nvim on a pty, since noice draws only with a UI attached.
 
 local assert = require("luassert")
@@ -47,10 +45,12 @@ local function start()
     "VIMRUNTIME",
     "XDG_STATE_HOME=" .. root .. "/state",
     "CLAUDE_CONFIG_DIR=" .. root .. "/claude",
+    -- This checkout's config on the nvim under test (lazy.nvim's nvim ignores it and reads ~/.config/nvim).
     "NVIM_CONFIG_DIR=" .. vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h:h"),
     require("tests.helpers.plugins").nvim(),
     "--listen",
     sock,
+    -- The socket file exists from bind(), before listen(); --cmd runs only once the server accepts.
     "--cmd",
     "call writefile([], " .. vim.fn.string(listening) .. ")",
     root .. "/file.txt",
@@ -59,6 +59,7 @@ local function start()
     return vim.uv.fs_stat(listening) ~= nil
   end, 20))
   ch = vim.fn.sockconnect("pipe", sock, { rpc = true })
+  -- _running is noice's own internal flag: recheck it when bumping noice.
   assert.is_true(vim.wait(10000, function()
     return child("return package.loaded['noice'] ~= nil and require('noice.config')._running")
   end, 20))
