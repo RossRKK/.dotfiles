@@ -85,7 +85,8 @@ python3Packages.buildPythonApplication {
 
   # The recorder is a command line; makeWrapperArgs would split it on its spaces.
   postFixup = ''
-    wrapProgram $out/bin/agent-voice --add-flags ${
+    # The voice detector's OpenMP threads otherwise spin between frames, starving Pocket TTS of the CPU.
+    wrapProgram $out/bin/agent-voice --set OMP_WAIT_POLICY passive --add-flags ${
       lib.escapeShellArg (
         lib.escapeShellArgs [
           "--whisper-server"
