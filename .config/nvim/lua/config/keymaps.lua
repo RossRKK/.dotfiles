@@ -396,20 +396,20 @@ map("n", "<leader>N", function()
   vim.wo.relativenumber = not vim.wo.relativenumber
 end, { desc = "Toggle relative line numbers" })
 
--- gs reads text aloud in voice mode's voice ("go say"; the builtin only sleeps): gs{motion},
--- gss the line, gs on a visual selection. gs. reads the last reply read aloud again, as when it
--- was cut off; gsq stops what is being read.
+-- <leader>v reads text aloud in voice mode's voice: <leader>v{motion}, <leader>vv the line,
+-- <leader>v on a visual selection. <leader>v. reads the last reply read aloud again, as when it
+-- was cut off; <leader>vq stops what is being read.
 local function say_operator()
   vim.o.operatorfunc = "v:lua.require'config.voice'.say_region"
   return "g@"
 end
-map({ "n", "x" }, "gs", say_operator, { expr = true, desc = "Read aloud (motion)" })
-map("n", "gss", function()
+map({ "n", "x" }, "<leader>v", say_operator, { expr = true, desc = "Read aloud (motion)" })
+map("n", "<leader>vv", function()
   return say_operator() .. "_"
 end, { expr = true, desc = "Read the line aloud" })
-map("n", "gs.", function()
+map("n", "<leader>v.", function()
   require("config.voice").say_again()
 end, { desc = "Read the last reply aloud again" })
-map("n", "gsq", function()
+map("n", "<leader>vq", function()
   require("config.voice").hush()
 end, { desc = "Stop reading aloud" })

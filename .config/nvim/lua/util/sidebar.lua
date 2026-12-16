@@ -78,7 +78,7 @@ local project_markers = { "Cargo.toml", "go.mod", "package.json", "pyproject.tom
 ---| { kind: "tree" } reveal in the docked tree, which stays rooted at the workspace
 ---| { kind: "float", root: string } browse `root` in a float, leaving the tree alone
 
---- Where <leader>v should show `file` from a workspace rooted at `workspace`.
+--- Where <leader>E should show `file` from a workspace rooted at `workspace`.
 ---@param file string? absolute path of the current buffer, nil when it has none
 ---@param workspace string
 ---@return sidebar.RevealTarget

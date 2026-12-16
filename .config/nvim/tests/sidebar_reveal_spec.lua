@@ -1,4 +1,4 @@
--- util.sidebar.reveal (<leader>v): the docked tree never leaves the workspace,
+-- util.sidebar.reveal (<leader>E): the docked tree never leaves the workspace,
 -- and a file outside it (a crate under ~/.cargo) is shown in a float instead.
 -- Drives the installed neo-tree, so it guards the dir= behaviour reveal leans on.
 

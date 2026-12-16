@@ -229,7 +229,7 @@ return {
       vim.keymap.set("n", "<leader>lo", "<cmd>Neotree document_symbols float toggle reveal<cr>", {
         desc = "Outline (symbols popup)",
       })
-      vim.keymap.set("n", "<leader>v", sidebar.reveal, { desc = "Reveal file in explorer" })
+      vim.keymap.set("n", "<leader>E", sidebar.reveal, { desc = "Reveal file in explorer" })
       -- Link neo-tree's git-status highlight groups to semantic groups so the
       -- colours follow any theme.
       local function set_git_highlights()

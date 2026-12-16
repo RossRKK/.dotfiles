@@ -885,7 +885,7 @@ are inside the tree; `?` shows the full, live list.
 | Key       | Action                          |
 | --------- | ------------------------------- |
 | `Space+e` | Toggle explorer + outline       |
-| `Space+v` | Reveal current file in explorer (outside the workspace, e.g. a crate: float of its project instead; the tree never re-roots) |
+| `Space+E` | Reveal current file in explorer (outside the workspace, e.g. a crate: float of its project instead; the tree never re-roots) |
 
 **Open & navigate**
 
@@ -994,8 +994,8 @@ scrollback, and Claude Code renders cleanly (nvim 0.12+ fixed the TUI munging).
 | `Ctrl+Space` (in an agent chat's prompt or chat) | Listening on or off for this chat (one chat at a time; personal desktop only): speak, and the words show greyed in the prompt as they are heard; after a 1.5 s pause what you said, transcribed offline by whisper.cpp, is added to the prompt and sent. Talking over the voice hushes it: while listening, the mic is echo-cancelled through a PipeWire instance of its own, so the "Echo-cancelled microphone (voice mode)" source exists only then. The prompt's title shows `voice: listening`, `hearing` or `transcribing`; the daemon logs to nvim's log dir as `agent-voice.log` |
 | `Ctrl+Alt+Space` (in an agent chat's prompt or chat) | Listening for what is said to Claude, on or off for this chat (shares the mic with `Ctrl+Space`: one or the other): only what follows "Claude" in an utterance is shown and sent ("...the door opens. Claude, add three goblins" sends "add three goblins"); anything else said is dropped, never sent or kept. The prompt's title shows `voice: listening for Claude` |
 | `Ctrl+Shift+Space` (in an agent chat's prompt or chat) | Reading aloud on or off for this chat, apart from listening (one chat at a time): the agent's reply is read in Pocket TTS's Charles voice, on the CPU (its prose: no code, tables or tool calls; a permission request in one line); words the voice says badly (nixpkgs, SHA, JSON...) are respelled from the table in `lua/util/pronunciation.lua`, hushed when a prompt is sent or this is switched off. The prompt's title shows `voice: reading aloud`, or `speaking` while it talks |
-| `gs{motion}` / `gss` / `gs` (visual) | Read the text aloud in voice mode's voice, in any buffer, cutting off whatever is being read: a motion (`gsip` a paragraph), the line, or the selection; respelled as replies are |
-| `gs.` / `gsq` | Read the last reply read aloud again from its start (as when it was cut off), until the next prompt; stop what is being read, leaving reading aloud on |
+| `Space+v{motion}` / `Space+vv` / `Space+v` (visual) | Read the text aloud in voice mode's voice, in any buffer, cutting off whatever is being read: a motion (`Space+vip` a paragraph), the line, or the selection; respelled as replies are |
+| `Space+v.` / `Space+vq` | Read the last reply read aloud again from its start (as when it was cut off), until the next prompt; stop what is being read, leaving reading aloud on |
 | `/resume [id]` (in an agent chat's prompt) | Restore a saved session of this provider: a picker, or the given session id; asks whether to keep the current chat in the background |
 | `<leader>y` (visual, side terminal) | Yank the selection joined into one line — for wrapped commands in Claude Code output (pty soft-wraps in shell output join automatically on any yank) |
 
