@@ -48,7 +48,8 @@ def main() -> None:
 
     server_process, server = start_whisper_server(args.whisper_server, args.model)
     inbox: queue.Queue[Input | None] = queue.Queue()
-    tts = TTSModel.load_model(config=args.tts_config)
+    # int8: over twice as fast on this CPU, and Pocket TTS measures no loss in word error rate.
+    tts = TTSModel.load_model(config=args.tts_config, quantize=True)
     voice = tts.get_state_for_audio_prompt(args.voice)
     player_command = shlex.split(args.play.format(rate=tts.sample_rate))
     speaker = Speaker(

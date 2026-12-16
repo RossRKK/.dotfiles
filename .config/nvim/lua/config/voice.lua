@@ -27,7 +27,10 @@ local start_job -- defined below its caller
 ---@type voice.Options
 local options = {
   start_daemon = function(on_event, on_exit)
-    return start_job({ "agent-voice" }, on_event, on_exit)
+    if vim.fn.executable("agent-voice") == 0 then
+      return nil
+    end
+    return start_job(M.daemon_command(require("util.background").user_manager()), on_event, on_exit)
   end,
 }
 
@@ -53,6 +56,17 @@ end
 local receive, dictate, render, ensure_daemon, stop_listening, stop_reading, show_heard, hints, heeded, speak, wake -- defined below their callers
 
 local heard_ns = vim.api.nvim_create_namespace("voice_heard")
+
+--- The daemon's command: given ten times a normal program's share of the CPU when a systemd user
+--- manager can, so speech is made faster than it plays while builds or a browser are busy.
+---@param user_manager boolean
+---@return string[]
+function M.daemon_command(user_manager)
+  if not user_manager then
+    return { "agent-voice" }
+  end
+  return { "systemd-run", "--user", "--scope", "--quiet", "--collect", "--property=CPUWeight=1000", "agent-voice" }
+end
 
 ---@param opts voice.Options
 function M.setup(opts)
@@ -322,9 +336,6 @@ end
 ---@param on_exit fun()
 ---@return voice.Daemon?
 function start_job(command, on_event, on_exit)
-  if vim.fn.executable(command[1]) == 0 then
-    return nil
-  end
   local log = io.open(vim.fn.stdpath("log") .. "/agent-voice.log", "a")
   local partial = ""
   local job = vim.fn.jobstart(command, {
