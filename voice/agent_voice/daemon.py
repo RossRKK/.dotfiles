@@ -164,11 +164,9 @@ class Daemon:
                 # Kept awake from the end of what was said, which may be long after it was given.
                 self._standby.keep_awake()
                 self._speaking = None
-                # What the microphone caught was the speakers.
-                self._segmenter.reset()
                 self._emit(state_event(self._state()))
-            # The microphone is muted while it speaks, so it never hears itself.
-            case Frame(session, audio) if self._current(session) and self._speaking is None:
+            # The microphone's source has the speakers taken out, so it hears over its own voice.
+            case Frame(session, audio) if self._current(session):
                 self._frame(audio)
             case MicrophoneEnded(session, reason) if self._current(session):
                 self._microphone_ended(reason)
@@ -231,6 +229,10 @@ class Daemon:
             case SpeechStarted():
                 listening.utterance += 1
                 listening.frames_since_partial = 0
+                # Talking over it: what it was saying is no longer wanted.
+                if self._speaking is not None:
+                    self._voice.hush()
+                    self._speaking = None
                 self._emit(state_event(State.HEARING))
             case Noise():
                 self._emit(state_event(State.LISTENING))

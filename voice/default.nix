@@ -6,6 +6,7 @@
   python3Packages,
   fetchurl,
   runCommand,
+  writeText,
   whisper-cpp,
   pipewire,
 }:
@@ -38,8 +39,34 @@ let
     url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin";
     hash = "sha256-H8cPd0046xaZk6w5Huo1fvR8iHV+9y7llDh5t+jivGk=";
   };
+  # The default mic with whatever the default speakers play taken back out of it (WebRTC's AEC), in a
+  # PipeWire instance of its own that the daemon runs only while listening, so other programs
+  # (Discord, say) list the source only then.
+  echoCancelledSource = "agent-voice-echo-cancel-source";
+  echoCancel = writeText "agent-voice-echo-cancel.conf" ''
+    context.properties = { log.level = 0 }
+    context.spa-libs = {
+      audio.convert.* = audioconvert/libspa-audioconvert
+      support.* = support/libspa-support
+    }
+    context.modules = [
+      { name = libpipewire-module-rt flags = [ ifexists nofail ] }
+      { name = libpipewire-module-protocol-native }
+      { name = libpipewire-module-client-node }
+      { name = libpipewire-module-adapter }
+      { name = libpipewire-module-echo-cancel
+        args = {
+          library.name = aec/libspa-aec-webrtc
+          monitor.mode = true
+          capture.props = { node.name = "agent-voice-echo-cancel-capture" node.passive = true }
+          source.props = { node.name = "${echoCancelledSource}" node.description = "Echo-cancelled microphone (voice mode)" }
+        }
+      }
+    ]
+  '';
   # Raw 16-bit mono PCM: the recorder writes it at 16 kHz to stdout, the player reads it at {rate} from stdin.
-  record = "${pipewire}/bin/pw-record --rate 16000 --channels 1 --format s16 -";
+  # No fallback to the raw mic, which would hear the voice.
+  record = "${pipewire}/bin/pw-record --target ${echoCancelledSource} -P {node.dont-fallback=true} --rate 16000 --channels 1 --format s16 -";
   play = "${pipewire}/bin/pw-play --raw --rate {rate} --channels 1 --format s16 -";
 in
 python3Packages.buildPythonApplication {
@@ -73,6 +100,12 @@ python3Packages.buildPythonApplication {
           "${voice}"
           "--play"
           play
+          "--echo-canceller"
+          "${pipewire}/bin/pipewire -c ${echoCancel}"
+          "--echo-cancelled-source"
+          echoCancelledSource
+          "--list-ports"
+          "${pipewire}/bin/pw-link --output"
         ]
       )
     }

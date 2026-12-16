@@ -197,28 +197,22 @@ def test_a_failed_partial_is_not_an_error(harness):
     assert len(harness.jobs_for(Purpose.PARTIAL)) == 2
 
 
-def test_speaking_mutes_the_microphone_until_all_is_said(harness):
+def test_talking_over_it_hushes_it_and_is_heard(harness):
     harness.daemon.handle(Listen(""))
-    harness.daemon.handle(Speak("Done. "))
-    harness.daemon.handle(Speak("The tests pass."))
+    harness.daemon.handle(Speak("Here is a long answer."))
     harness.speak(1)
-    assert harness.voice.said == ["Done. ", "The tests pass."]
-    assert harness.jobs == []
-    assert harness.states() == ["listening", "speaking"]
-
-    harness.daemon.handle(Spoken(0))
-    harness.speak(1)
+    assert harness.voice.hushed == 1
     assert len(harness.jobs) == 1
-    assert harness.states()[1:3] == ["speaking", "listening"]
+    assert harness.states() == ["listening", "speaking", "hearing", "transcribing"]
 
 
-def test_what_the_microphone_caught_while_speaking_is_dropped(harness):
+def test_speech_going_on_when_it_finishes_speaking_is_kept(harness):
     harness.daemon.handle(Listen(""))
-    harness.frames(1, VOICED)
     harness.daemon.handle(Speak("Done."))
+    harness.frames(1, VOICED)
     harness.daemon.handle(Spoken(0))
     harness.frames(1, SILENT, SILENT)
-    assert harness.jobs == []
+    assert len(harness.jobs) == 1
 
 
 def test_hush_stops_speaking_and_listens(harness):

@@ -26,6 +26,7 @@ from .daemon import (
     Transcription,
     TranscriptionFailed,
 )
+from .echo_canceller import EchoCanceller, EchoCancellerFailed, source_exists
 from .microphone import Microphone
 from .protocol import ProtocolError, State, error_event, parse_command, state_event
 from .segmenter import Segmenter
@@ -61,7 +62,14 @@ def main() -> None:
     daemon = Daemon(
         speech_probability=SileroVoiceActivityDetector(),
         segmenter=Segmenter(),
-        open_microphone=_microphone_opener(shlex.split(args.record), inbox),
+        open_microphone=_microphone_opener(
+            shlex.split(args.record),
+            lambda: EchoCanceller.start(
+                shlex.split(args.echo_canceller),
+                source_exists(shlex.split(args.list_ports), args.echo_cancelled_source),
+            ),
+            inbox,
+        ),
         start_transcription=_transcription_starter(server, inbox),
         voice=speaker,
         standby=standby,
@@ -83,8 +91,19 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "--record",
         required=True,
-        help="command writing 16 kHz 16-bit mono raw PCM to stdout, e.g. 'pw-record --rate 16000 "
-        "--channels 1 --format s16 -'",
+        help="command writing 16 kHz 16-bit mono raw PCM to stdout from the echo-cancelled source, e.g. "
+        "'pw-record --target <source> --rate 16000 --channels 1 --format s16 -'",
+    )
+    parser.add_argument(
+        "--echo-canceller",
+        required=True,
+        help="command running the sound server's echo cancelling until killed, e.g. 'pipewire -c echo-cancel.conf'",
+    )
+    parser.add_argument(
+        "--echo-cancelled-source", required=True, help="the source it makes: the mic with the speakers taken out"
+    )
+    parser.add_argument(
+        "--list-ports", required=True, help="command listing output ports as node:port lines, e.g. 'pw-link --output'"
     )
     parser.add_argument(
         "--tts-config", type=Path, required=True, help="a Pocket TTS model config, its weights' paths local"
@@ -120,18 +139,31 @@ def _read_commands(inbox: "queue.Queue[Input | None]", emit: Callable[[str], Non
     inbox.put(None)
 
 
-def _microphone_opener(command: list[str], inbox: "queue.Queue[Input | None]") -> Callable[[int], Callable[[], None]]:
+def _microphone_opener(
+    command: list[str], start_echo_canceller: Callable[[], EchoCanceller], inbox: "queue.Queue[Input | None]"
+) -> Callable[[int], Callable[[], None]]:
     def open_microphone(session: int) -> Callable[[], None]:
+        try:
+            canceller = start_echo_canceller()
+        except EchoCancellerFailed as error:
+            inbox.put(MicrophoneEnded(session, str(error)))
+            return lambda: None
         microphone = Microphone.open(command)
 
         def record() -> None:
             for frame in microphone.frames():
                 inbox.put(Frame(session, frame))
+            # The recorder may have ended on its own, when nothing else would stop the canceller.
+            canceller.stop()
             # After a close too; the daemon drops it then, as the session is over.
             inbox.put(MicrophoneEnded(session, microphone.why_ended()))
 
+        def close() -> None:
+            microphone.close()
+            canceller.stop()
+
         threading.Thread(target=record, daemon=True).start()
-        return microphone.close
+        return close
 
     return open_microphone
 
