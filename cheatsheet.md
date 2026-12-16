@@ -138,12 +138,11 @@ so `Space+a` then `.` walks an argument along the list.
 `:`, `/` and `?` open in a popup in the middle of the screen. Completions show
 as you type.
 
-| Key                       | Action                            |
-| ------------------------- | --------------------------------- |
-| `Tab` / `S-Tab`           | Next / prev completion            |
-| `Ctrl+N` / `Ctrl+P`       | Next / prev completion            |
-| `Up` / `Down`             | History, filtered by what's typed |
-| `Ctrl+F` / `q:`           | Edit history in a window          |
+| Key                                  | Action                            |
+| ------------------------------------ | --------------------------------- |
+| `Tab` / `S-Tab`, `Ctrl+N` / `Ctrl+P` | Next / prev completion            |
+| `Up` / `Down`                        | History, filtered by what's typed |
+| `Ctrl+F` / `q:`                      | Edit history in a window          |
 
 ### Splits & Buffers
 
