@@ -102,6 +102,12 @@ describe("the cmdline", function()
     assert.is_true(eventually("return vim.fn.wildmenumode() == 1"))
   end)
 
+  it("shows search completions as you type", function()
+    child("vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'apple', 'apricot' })")
+    press("/ap")
+    assert.is_true(eventually("return vim.fn.wildmenumode() == 1"))
+  end)
+
   it("recalls history with <Up> while completions are shown", function()
     child("vim.fn.histadd(':', 'echo \"from history\"')")
     press(":ec")

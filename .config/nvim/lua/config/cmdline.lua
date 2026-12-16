@@ -5,7 +5,7 @@ vim.opt.wildmode = "noselect:lastused,full"
 vim.opt.wildoptions = "pum,fuzzy"
 
 vim.api.nvim_create_autocmd("CmdlineChanged", {
-  pattern = ":",
+  pattern = { ":", "/", "?" },
   callback = function()
     vim.fn.wildtrigger()
   end,
