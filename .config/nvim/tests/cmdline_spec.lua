@@ -62,6 +62,9 @@ end
 
 -- The float showing what is typed on the cmdline, as { row, col, width, height }.
 local cmdline_popup = [[
+  if vim.fn.getcmdtype() ~= ":" or vim.fn.getcmdline() == "" then
+    return
+  end
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     local cfg = vim.api.nvim_win_get_config(win)
     local text = table.concat(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false), "\n")
