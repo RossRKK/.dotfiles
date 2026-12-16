@@ -133,6 +133,18 @@ so `Space+a` then `.` walks an argument along the list.
 | `n` / `N` | Next / prev match      |
 | `Esc`     | Clear search highlight |
 
+### Cmdline (noice)
+
+`:`, `/` and `?` open in a popup in the middle of the screen. Completions show
+as you type.
+
+| Key                       | Action                            |
+| ------------------------- | --------------------------------- |
+| `Tab` / `S-Tab`           | Next / prev completion            |
+| `Ctrl+N` / `Ctrl+P`       | Next / prev completion            |
+| `Up` / `Down`             | History, filtered by what's typed |
+| `Ctrl+F` / `q:`           | Edit history in a window          |
+
 ### Splits & Buffers
 
 | Key                   | Action                                      |
@@ -252,8 +264,10 @@ Because edgy follows resizes now, neo-tree's `e` (auto-expand-width, fit the
 longest name) works again — it no longer fights the panel width. `Space+wr`
 switches auto-expand back off as it resets.
 
-Notifications use the snacks notifier (toasts, top-right); `Space+n` opens the
-scrollback history of everything that was notified.
+Notifications and messages are toasts (top-right): noice routes them through
+the snacks notifier. `Space+n` opens the scrollback history of everything that
+was notified; `:Noice` opens noice's message history. A message too long for a
+toast opens in a split.
 
 ---
 

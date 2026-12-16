@@ -55,6 +55,7 @@ let
     "indent-blankline.nvim" = indent-blankline-nvim;
     "lualine.nvim" = lualine-nvim;
     "neotest" = neotest;
+    "noice.nvim" = noice-nvim;
     "nui.nvim" = nui-nvim;
     "nvim-autopairs" = nvim-autopairs;
     "nvim-cmp" = nvim-cmp;
