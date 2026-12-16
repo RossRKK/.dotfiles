@@ -72,19 +72,16 @@
         nvim = (wrappers.lib.evalModule (import ./nvim-package.nix inputs)).config.wrap { pkgs = final; };
       };
 
-      # Linux hosts (personal, work) take atmos/poethepoet/opentofu from
-      # unstable, see the nixpkgs-unstable input comment above.
-      pkgsLinux = system:
-        let
-          pkgs-unstable = import nixpkgs-unstable {
-            inherit system;
-            config.allowUnfree = true;
-          };
-        in
-        import nixpkgs {
-          inherit system;
-          config.allowUnfree = true;
-          overlays = [ (final: prev: {
+      # Everything this flake adds to nixpkgs for base.nix and the profiles: packages from newer
+      # nixpkgs or their own flakes (atmos/poethepoet/opentofu from unstable, see the
+      # nixpkgs-unstable input comment above), neovim from its input (neovim.nix), then nvim.
+      # Other flakes evaluate base.nix on their own nixpkgs with it (chaos.nix's installers).
+      overlay = nixpkgs.lib.composeManyExtensions [
+        (final: prev:
+          let
+            inherit (final.stdenv.hostPlatform) system;
+            pkgs-unstable = unstableFor system;
+          in {
             atmos = pkgs-unstable.atmos;
             poethepoet = pkgs-unstable.poethepoet;
             opentofu = pkgs-unstable.opentofu;
@@ -99,13 +96,24 @@
             claude-code = claude-code.packages.${system}.default;
             kache = kache.packages.${system}.default;
           })
-          (import ./neovim.nix {
+        (final: prev:
+          import ./neovim.nix {
             src = neovim;
-            releases = [ pkgs-unstable.neovim-unwrapped ];
-          })
-          nvimOverlay
-        ];
-        };
+            releases = [ (unstableFor final.stdenv.hostPlatform.system).neovim-unwrapped ];
+          } final prev)
+        nvimOverlay
+      ];
+
+      unstableFor = system: import nixpkgs-unstable {
+        inherit system;
+        config.allowUnfree = true;
+      };
+
+      pkgsLinux = system: import nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+        overlays = [ overlay ];
+      };
 
       pkgsDarwin = system: import nixpkgs {
         inherit system;
@@ -121,6 +129,8 @@
       ];
       };
     in {
+      overlays.default = overlay;
+
       packages.x86_64-linux.nvim = (pkgsLinux "x86_64-linux").nvim;
       packages.aarch64-darwin.nvim = (pkgsDarwin "aarch64-darwin").nvim;
       packages.x86_64-linux.devcontainer = import ./devcontainer.nix { pkgs = pkgsLinux "x86_64-linux"; };
