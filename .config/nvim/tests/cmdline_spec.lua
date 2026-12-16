@@ -38,6 +38,10 @@ local function start()
     "-u",
     "NVIM",
     "-u",
+    "AGENT_WORKTREES",
+    "-u",
+    "TMUX",
+    "-u",
     "VIM",
     "-u",
     "VIMRUNTIME",
@@ -83,6 +87,7 @@ describe("the cmdline", function()
   end)
 
   after_each(function()
+    pcall(vim.fn.chanclose, ch)
     pcall(vim.fn.jobstop, job)
     vim.fn.delete(root, "rf")
   end)
