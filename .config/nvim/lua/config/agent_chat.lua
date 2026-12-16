@@ -264,7 +264,19 @@ function adopt(session, place)
   return place({
     buf = buf,
     on_show = function(win)
-      registry.show_session(key, { win = win })
+      -- agentic's own focusing of the prompt comes a tick later wherever focus has gone, so a chat
+      -- hosted while focus is put back elsewhere (agent_chat.start at startup) would pull the cursor
+      -- through its prompt and leave insert mode on in whatever window it lands back in.
+      registry.show_session(key, { win = win, focus_prompt = false })
+      vim.schedule(function()
+        local live = registry.get(key)
+        local input = live and live.widget.win_nrs.input
+        if input and vim.api.nvim_win_is_valid(input) and vim.api.nvim_get_current_win() == win then
+          vim.api.nvim_set_current_win(input)
+          vim.cmd("normal! G$")
+          vim.cmd("startinsert!")
+        end
+      end)
     end,
     on_hide = function()
       local live = registry.get(key)

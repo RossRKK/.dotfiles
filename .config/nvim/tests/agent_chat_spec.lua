@@ -95,6 +95,16 @@ local function fake_registry()
       widget.win_nrs.chat = opts.win
       widget.win_nrs.input = vim.api.nvim_open_win(widget.buf_nrs.input, false, { split = "below", win = opts.win })
       vim.wo[widget.win_nrs.input].winhighlight = "EndOfBuffer:"
+      -- As agentic's layout does: unless told not to, a tick later the prompt takes focus (and insert
+      -- mode, which headless nvim doesn't report mid-test), wherever focus has gone since.
+      local input = widget.win_nrs.input
+      if opts.focus_prompt ~= false then
+        vim.schedule(function()
+          if vim.api.nvim_win_is_valid(input) then
+            vim.api.nvim_set_current_win(input)
+          end
+        end)
+      end
     end,
     list = function()
       return vim.tbl_values(sessions)
@@ -153,6 +163,19 @@ local function fresh()
   agent_chat = require("config.agent_chat")
 end
 
+--- Run what is scheduled now, and what that schedules in turn: vim.schedule runs callbacks in order.
+local function settle()
+  local done = false
+  vim.schedule(function()
+    vim.schedule(function()
+      done = true
+    end)
+  end)
+  vim.wait(1000, function()
+    return done
+  end)
+end
+
 local function unfake()
   vim.fn.jobstart = jobstart
   package.loaded["agentic.session_registry"] = nil
@@ -176,6 +199,14 @@ describe("agent_chat.new", function()
     local chat = created[1].session.widget.buf_nrs.chat
     assert.equals(chat, vim.api.nvim_win_get_buf(fishmonger.win))
     assert.same({ { key = 1, win = fishmonger.win } }, shown)
+  end)
+
+  it("puts focus in its prompt, as a terminal's tab lands in terminal mode", function()
+    new()
+    settle()
+
+    assert.equals(created[1].session.widget.win_nrs.input, vim.api.nvim_get_current_win())
+    vim.cmd("stopinsert")
   end)
 
   it("starts the session in the tabpage's directory, not the focused window's", function()
@@ -941,11 +972,12 @@ describe("agent_chat.start", function()
     assert.same({}, created)
   end)
 
-  it("leaves focus in the window it was in", function()
+  it("leaves focus in the window it was in, once agentic has settled", function()
     vim.cmd("tabnew")
     local editor = vim.api.nvim_get_current_win()
 
     agent_chat.start(vim.api.nvim_get_current_tabpage(), A)
+    settle()
 
     assert.equals(1, #created)
     assert.equals(editor, vim.api.nvim_get_current_win())
