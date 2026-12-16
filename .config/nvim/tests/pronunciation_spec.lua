@@ -1,4 +1,4 @@
--- util.pronunciation: words Piper says badly, respelled before it says them.
+-- util.pronunciation: words the voice says badly, respelled before it says them.
 
 local assert = require("luassert")
 local pronunciation = require("util.pronunciation")

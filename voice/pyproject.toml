@@ -7,7 +7,7 @@ name = "agent-voice"
 version = "0.1.0"
 description = "Offline voice mode for an editor's agent chat"
 requires-python = ">=3.12"
-dependencies = ["pysilero-vad"]
+dependencies = ["pysilero-vad", "pocket-tts", "numpy"]
 
 [project.scripts]
 agent-voice = "agent_voice.__main__:main"

@@ -1,27 +1,38 @@
 # agent-voice: the voice mode of agentic chats, offline. whisper.cpp's server
-# transcribes with large-v3-turbo and Piper speaks, recording and playing through
-# PipeWire. Pass a GPU build of whisper-cpp where the host has one.
+# transcribes with large-v3-turbo and Pocket TTS speaks on the CPU, recording and
+# playing through PipeWire. Pass a GPU build of whisper-cpp where the host has one.
 {
   lib,
   python3Packages,
   fetchurl,
-  linkFarm,
-  piper-tts,
+  runCommand,
   whisper-cpp,
   pipewire,
 }:
 
 let
-  # A northern English voice.
-  voice = linkFarm "piper-en_GB-northern_english_male-medium" {
-    "en_GB-northern_english_male-medium.onnx" = fetchurl {
-      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx";
-      hash = "sha256-QRmdVXdsFCwVHgGM93vqgMpfAbe4NPgc14HfW3Ub8vs=";
-    };
-    "en_GB-northern_english_male-medium.onnx.json" = fetchurl {
-      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx.json";
-      hash = "sha256-AVnUgWCSOOR+MRFEltAEuG17SdH5WoGt+25f91jZkBM=";
-    };
+  # Pocket TTS's English model, the release without voice cloning, which needs no Hugging Face login.
+  pocketTts = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve";
+  ttsWeights = fetchurl {
+    url = "${pocketTts}/d29db7978e464fb90cb3359ee0c69a273b9142cc/languages/english/model.safetensors";
+    hash = "sha256-vpxrSHbT8wdAqCJd/KouQ9xK63U8FScnNb7ha7tKuwo=";
+  };
+  ttsTokenizer = fetchurl {
+    url = "${pocketTts}/d29db7978e464fb90cb3359ee0c69a273b9142cc/languages/english/tokenizer.model";
+    hash = "sha256-1GF2WuF5VmZ4yTCRxfpvKYTDG76ZC/GqYtksZNkbw/Y=";
+  };
+  # The package's config for that model, pointed at these files rather than downloading them.
+  ttsConfig = runCommand "pocket-tts-english.yaml" { } ''
+    sed -e 's|^weights_path: .*|weights_path: ${ttsWeights}|' \
+      -e '/^weights_path_without_voice_cloning:/d' \
+      -e 's|tokenizer_path: .*|tokenizer_path: ${ttsTokenizer}|' \
+      ${python3Packages.pocket-tts}/${python3Packages.python.sitePackages}/pocket_tts/config/english.yaml > $out
+    grep -q '^weights_path: ${ttsWeights}$' $out && grep -q 'tokenizer_path: ${ttsTokenizer}$' $out
+  '';
+  # Pocket TTS's Charles: VCTK's speaker p254.
+  voice = fetchurl {
+    url = "${pocketTts}/e041936c75475d350b405bc870bcf7c22da4e9e6/languages/english/embeddings/charles.safetensors";
+    hash = "sha256-KZ7cIBgu7M+/lOMIYm8lnaT78znaqNWQUhjysXdGObg=";
   };
   model = fetchurl {
     url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin";
@@ -40,7 +51,8 @@ python3Packages.buildPythonApplication {
   build-system = [ python3Packages.setuptools ];
   dependencies = [
     python3Packages.pysilero-vad
-    (python3Packages.toPythonModule piper-tts)
+    python3Packages.pocket-tts
+    python3Packages.numpy
   ];
   nativeCheckInputs = [ python3Packages.pytestCheckHook ];
 
@@ -55,8 +67,10 @@ python3Packages.buildPythonApplication {
           "${model}"
           "--record"
           record
+          "--tts-config"
+          "${ttsConfig}"
           "--voice"
-          "${voice}/en_GB-northern_english_male-medium.onnx"
+          "${voice}"
           "--play"
           play
         ]

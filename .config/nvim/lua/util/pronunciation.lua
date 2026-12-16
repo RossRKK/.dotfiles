@@ -1,5 +1,5 @@
--- Respellings for words Piper says badly, applied to what is read aloud: Piper guesses
--- an unknown word letter by letter, or spells out an acronym said as a word.
+-- Respellings for words the voice says badly, applied to what is read aloud: an unknown
+-- word guessed letter by letter, or an acronym said as a word spelt out.
 
 local M = {}
 
@@ -75,7 +75,7 @@ local respellings = {
   WIP = "work in progress",
 }
 
---- `text` with each word Piper says badly respelled as it should sound.
+--- `text` with each word the voice says badly respelled as it should sound.
 ---@param text string
 ---@return string
 function M.respell(text)

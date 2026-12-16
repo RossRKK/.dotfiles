@@ -31,6 +31,7 @@ from .protocol import ProtocolError, State, error_event, parse_command, state_ev
 from .segmenter import Segmenter
 from .speaker import Speaker
 from .standby import SilentStream, Standby
+from .synthesis import pcm16
 from .transcriber import WhisperServer, start_whisper_server
 
 log = logging.getLogger("agent_voice")
@@ -42,15 +43,16 @@ def main() -> None:
     emit = _emitter()
     emit(state_event(State.LOADING))
 
-    from piper import PiperVoice
+    from pocket_tts import TTSModel
     from pysilero_vad import SileroVoiceActivityDetector
 
     server_process, server = start_whisper_server(args.whisper_server, args.model)
     inbox: queue.Queue[Input | None] = queue.Queue()
-    piper = PiperVoice.load(args.voice)
-    player_command = shlex.split(args.play.format(rate=piper.config.sample_rate))
+    tts = TTSModel.load_model(config=args.tts_config)
+    voice = tts.get_state_for_audio_prompt(args.voice)
+    player_command = shlex.split(args.play.format(rate=tts.sample_rate))
     speaker = Speaker(
-        synthesize=lambda text: (chunk.audio_int16_bytes for chunk in piper.synthesize(text)),
+        synthesize=lambda text: pcm16(chunk.numpy() for chunk in tts.generate_audio_stream(voice, text)),
         player=player_command,
         on_finished=lambda turn: inbox.put(Spoken(turn)),
     )
@@ -83,7 +85,10 @@ def _arguments() -> argparse.Namespace:
         help="command writing 16 kHz 16-bit mono raw PCM to stdout, e.g. 'pw-record --rate 16000 "
         "--channels 1 --format s16 -'",
     )
-    parser.add_argument("--voice", type=Path, required=True, help="a Piper voice's .onnx, its .onnx.json beside it")
+    parser.add_argument(
+        "--tts-config", type=Path, required=True, help="a Pocket TTS model config, its weights' paths local"
+    )
+    parser.add_argument("--voice", type=Path, required=True, help="a Pocket TTS voice's exported .safetensors")
     parser.add_argument(
         "--play",
         required=True,

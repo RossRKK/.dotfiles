@@ -189,7 +189,7 @@ describe("voice mode", function()
     assert.same({ "Found it.", "Fixing now.", "Fixed." }, spoken())
   end)
 
-  it("says words Piper would get wrong as they should sound", function()
+  it("says words the voice would get wrong as they should sound", function()
     voice.toggle_reading(1)
     voice.reply(1, "Bumped nixpkgs. ")
 
