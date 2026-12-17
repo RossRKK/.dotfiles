@@ -179,28 +179,22 @@ describe("LSP progress", function()
           }
         end,
       })
-      vim.wait(1000, function()
+      assert(vim.wait(1000, function()
         return vim.lsp.get_client_by_id(client_id).initialized
-      end)
+      end), "the fake LSP client never initialized")
       vim.lsp.handlers["$/progress"](nil, {
         token = "indexing",
         value = { kind = "begin", title = "Indexing workspace" },
       }, { client_id = client_id, method = "$/progress" })
     ]])
-    -- Waited for in the child: noice draws from timers, which never fired while eventually() polled.
-    local popup = child([[
-      local found
-      vim.wait(5000, function()
-        for _, win in ipairs(vim.api.nvim_list_wins()) do
-          local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)
-          if vim.api.nvim_win_get_config(win).relative ~= "" and table.concat(lines):find("Indexing workspace", 1, true) then
-            local pos = vim.api.nvim_win_get_position(win)
-            found = { row = pos[1], col = pos[2] }
-          end
+    local popup = eventually([[
+      for _, win in ipairs(vim.api.nvim_list_wins()) do
+        local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)
+        if vim.api.nvim_win_get_config(win).relative ~= "" and table.concat(lines):find("Indexing workspace", 1, true) then
+          local pos = vim.api.nvim_win_get_position(win)
+          return { row = pos[1], col = pos[2] }
         end
-        return found ~= nil
-      end, 20)
-      return found
+      end
     ]])
     assert.is_table(popup)
     assert.equals(0, popup.col, vim.inspect(popup))
