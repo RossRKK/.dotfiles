@@ -14,7 +14,7 @@ return {
       views = {
         -- Covers insert-mode and cmdline completion; uncapped, a long item description stretches the menu across the screen.
         popupmenu = { size = { max_width = 80 } },
-        -- LSP progress and other brief notes: bottom left, clear of the agent panel on the right.
+        -- mini carries LSP progress; its default bottom-right spot sits under the agent panel.
         mini = { align = "message-left", position = { col = 0 } },
       },
       presets = {
