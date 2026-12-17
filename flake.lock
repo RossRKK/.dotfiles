@@ -3,11 +3,11 @@
     "agentic": {
       "flake": false,
       "locked": {
-        "lastModified": 1797088114,
-        "narHash": "sha256-872q67iuwr07hU4dwujs/0RHURmPu+QHeBUv9tdMTiA=",
+        "lastModified": 1797506291,
+        "narHash": "sha256-oQewloCTCfl9bw85ifIHjnESbEnuqr9uhr8BvY1+42s=",
         "owner": "RossRKK",
         "repo": "agentic.nvim",
-        "rev": "01f74c4315a7cfd2f7fbb6987d3032683f3991e3",
+        "rev": "d36a6492f7d6d64291936dedcb9c5acaf30a5b0d",
         "type": "github"
       },
       "original": {
