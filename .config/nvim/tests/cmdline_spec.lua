@@ -142,16 +142,16 @@ describe("insert-mode completion", function()
       vim.bo.completefunc = "v:lua.complete_long"
     ]])
     press("i/cl<C-x><C-u>")
-    local menu = eventually([[
+    local popup = eventually([[
       for _, win in ipairs(vim.api.nvim_list_wins()) do
         local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)
         if vim.api.nvim_win_get_config(win).relative ~= "" and table.concat(lines):find("/clear", 1, true) then
-          return { width = vim.api.nvim_win_get_width(win), rows = vim.api.nvim_win_text_height(win, {}).all }
+          return { width = vim.api.nvim_win_get_width(win), screen_rows = vim.api.nvim_win_text_height(win, {}).all }
         end
       end
     ]])
-    assert.is_table(menu)
-    assert.is_true(menu.width <= WIDTH / 2, vim.inspect(menu))
-    assert.equals(2, menu.rows, vim.inspect(menu))
+    assert.is_table(popup)
+    assert.is_true(popup.width <= WIDTH / 2, vim.inspect(popup))
+    assert.equals(2, popup.screen_rows, vim.inspect(popup))
   end)
 end)
