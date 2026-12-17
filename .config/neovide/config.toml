@@ -1,3 +1,8 @@
+# Capture claims nvim's messages and cmdline (ext_messages) while nvim starts,
+# so noice finds them taken and leaves the stock cmdline for the session.
+# Startup messages are still in nvim's message log (util/message_log).
+startup-message-capture = false
+
 # Match Ghostty's font setup (see ../ghostty/config): 0xProto with programming
 # ligatures off. Mono rather than Ghostty's Propo since Neovide draws a fixed grid.
 # The rest cover symbols 0xProto lacks (✓ ◻ ↵ ⏳), so neither OS reaches for colour emoji.
