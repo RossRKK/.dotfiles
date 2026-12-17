@@ -65,6 +65,18 @@ local function start()
   end, 20))
 end
 
+local function start_child()
+  root = vim.fs.normalize(vim.fn.resolve(vim.fn.tempname()))
+  vim.fn.mkdir(root, "p")
+  start()
+end
+
+local function stop_child()
+  pcall(vim.fn.chanclose, ch)
+  pcall(vim.fn.jobstop, job)
+  vim.fn.delete(root, "rf")
+end
+
 -- The float showing what is typed on the cmdline, as { row, col, width, height }.
 local cmdline_popup = [[
   if vim.fn.getcmdtype() ~= ":" or vim.fn.getcmdline() == "" then
@@ -81,17 +93,8 @@ local cmdline_popup = [[
 ]]
 
 describe("the cmdline", function()
-  before_each(function()
-    root = vim.fs.normalize(vim.fn.resolve(vim.fn.tempname()))
-    vim.fn.mkdir(root, "p")
-    start()
-  end)
-
-  after_each(function()
-    pcall(vim.fn.chanclose, ch)
-    pcall(vim.fn.jobstop, job)
-    vim.fn.delete(root, "rf")
-  end)
+  before_each(start_child)
+  after_each(stop_child)
 
   it("opens as a popup in the middle of the screen", function()
     press(":echo")
@@ -124,17 +127,8 @@ describe("the cmdline", function()
 end)
 
 describe("insert-mode completion", function()
-  before_each(function()
-    root = vim.fs.normalize(vim.fn.resolve(vim.fn.tempname()))
-    vim.fn.mkdir(root, "p")
-    start()
-  end)
-
-  after_each(function()
-    pcall(vim.fn.chanclose, ch)
-    pcall(vim.fn.jobstop, job)
-    vim.fn.delete(root, "rf")
-  end)
+  before_each(start_child)
+  after_each(stop_child)
 
   it("keeps its menu narrow, a row per item, when an item's description is long", function()
     child([[
@@ -158,6 +152,6 @@ describe("insert-mode completion", function()
     ]])
     assert.is_table(menu)
     assert.is_true(menu.width <= WIDTH / 2, vim.inspect(menu))
-    assert.equals(2, menu.rows)
+    assert.equals(2, menu.rows, vim.inspect(menu))
   end)
 end)
