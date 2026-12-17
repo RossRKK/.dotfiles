@@ -122,3 +122,42 @@ describe("the cmdline", function()
     assert.equals('echo "from history"', eventually("return vim.fn.getcmdline():find('history') and vim.fn.getcmdline()"))
   end)
 end)
+
+describe("insert-mode completion", function()
+  before_each(function()
+    root = vim.fs.normalize(vim.fn.resolve(vim.fn.tempname()))
+    vim.fn.mkdir(root, "p")
+    start()
+  end)
+
+  after_each(function()
+    pcall(vim.fn.chanclose, ch)
+    pcall(vim.fn.jobstop, job)
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("keeps its menu narrow, a row per item, when an item's description is long", function()
+    child([[
+      _G.complete_long = function(findstart)
+        if findstart == 1 then
+          return 0
+        end
+        local menu = string.rep("a long description ", 20)
+        return { { word = "/clear", menu = menu }, { word = "/close", menu = menu } }
+      end
+      vim.bo.completefunc = "v:lua.complete_long"
+    ]])
+    press("i/cl<C-x><C-u>")
+    local menu = eventually([[
+      for _, win in ipairs(vim.api.nvim_list_wins()) do
+        local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)
+        if vim.api.nvim_win_get_config(win).relative ~= "" and table.concat(lines):find("/clear", 1, true) then
+          return { width = vim.api.nvim_win_get_width(win), rows = vim.api.nvim_win_text_height(win, {}).all }
+        end
+      end
+    ]])
+    assert.is_table(menu)
+    assert.is_true(menu.width <= WIDTH / 2, vim.inspect(menu))
+    assert.equals(2, menu.rows)
+  end)
+end)
