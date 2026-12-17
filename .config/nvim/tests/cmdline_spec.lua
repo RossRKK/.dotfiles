@@ -24,7 +24,8 @@ local function eventually(code)
   local result
   vim.wait(5000, function()
     result = child(code)
-    return result
+    -- A nil from the child arrives as vim.NIL, which is truthy.
+    return result ~= vim.NIL and result
   end, 20)
   return result
 end
