@@ -12,9 +12,7 @@ return {
         },
       },
       views = {
-        -- noice draws insert-mode completion too (ext_popupmenu takes every
-        -- popup menu), sized to its longest line: a slash command's long
-        -- description would stretch it across the screen.
+        -- Covers insert-mode and cmdline completion; uncapped, a long item description stretches the menu across the screen.
         popupmenu = { size = { max_width = 60 } },
       },
       presets = {
