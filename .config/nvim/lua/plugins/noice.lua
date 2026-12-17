@@ -13,7 +13,7 @@ return {
       },
       views = {
         -- Covers insert-mode and cmdline completion; uncapped, a long item description stretches the menu across the screen.
-        popupmenu = { size = { max_width = 60 } },
+        popupmenu = { size = { max_width = 80 } },
       },
       presets = {
         long_message_to_split = true,
