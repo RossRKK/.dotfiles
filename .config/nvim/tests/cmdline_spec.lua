@@ -155,3 +155,54 @@ describe("insert-mode completion", function()
     assert.equals(2, popup.screen_rows, vim.inspect(popup))
   end)
 end)
+
+describe("LSP progress", function()
+  before_each(start_child)
+  after_each(stop_child)
+
+  it("shows in the bottom-left corner", function()
+    child([[
+      local client_id = vim.lsp.start({
+        name = "fake-lsp",
+        cmd = function()
+          return {
+            request = function(method, _, callback)
+              if method == "initialize" then
+                callback(nil, { capabilities = {} })
+              end
+              return true, 1
+            end,
+            notify = function() return true end,
+            is_closing = function() return false end,
+            terminate = function() end,
+          }
+        end,
+      })
+      vim.wait(1000, function()
+        return vim.lsp.get_client_by_id(client_id).initialized
+      end)
+      vim.lsp.handlers["$/progress"](nil, {
+        token = "indexing",
+        value = { kind = "begin", title = "Indexing workspace" },
+      }, { client_id = client_id, method = "$/progress" })
+    ]])
+    -- Waited for in the child: noice draws from timers, which never fired while eventually() polled.
+    local popup = child([[
+      local found
+      vim.wait(5000, function()
+        for _, win in ipairs(vim.api.nvim_list_wins()) do
+          local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)
+          if vim.api.nvim_win_get_config(win).relative ~= "" and table.concat(lines):find("Indexing workspace", 1, true) then
+            local pos = vim.api.nvim_win_get_position(win)
+            found = { row = pos[1], col = pos[2] }
+          end
+        end
+        return found ~= nil
+      end, 20)
+      return found
+    ]])
+    assert.is_table(popup)
+    assert.equals(0, popup.col, vim.inspect(popup))
+    assert.is_true(popup.row > HEIGHT * 3 / 4, vim.inspect(popup))
+  end)
+end)
