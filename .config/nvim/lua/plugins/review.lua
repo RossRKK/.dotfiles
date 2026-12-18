@@ -48,15 +48,8 @@ return {
         end,
       })
       -- The inbox refreshes in the background, so <leader>rq opens at once and the greeter
-      -- can show what's waiting; with pr-resolver installed, the outbox's issues go to it.
-      local resolver = require("config.pr_resolver")
-      local watching = vim.fn.executable("pr-resolver") == 1
-      require("util.reviewqueue").setup({
-        resolver = watching and resolver.resolve or nil,
-        -- A PR open in a tab is being worked on: nothing is pushed under it.
-        hold = resolver.held,
-        hand_off = resolver.hand_off,
-      })
+      -- can show what's waiting. No resolver: issues on my PRs aren't pushed to pr-resolver.
+      require("util.reviewqueue").setup()
     end,
   },
 }
