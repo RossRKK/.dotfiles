@@ -7,15 +7,15 @@ description: Distil Ross's Claude Code conversations into the knowledge base at 
 
 Read every conversation the knowledge base has not taken in yet, and file what
 was learned. Sonnet agents read each conversation and pull out what is worth
-keeping, because most of a transcript is tool output and narration; more
-Sonnet agents write the knowledge base from those extracts, one agent per area
-so no two write the same files.
+keeping, because most of a transcript is tool output and narration; more Sonnet
+agents write the knowledge base from those extracts, one agent per area so no
+two write the same files.
 
 `~/knowledge-base/AGENTS.md` says where knowledge goes and how a note is
 written. Read it first, and stop if the repository is missing.
 
-Run the scripts with `python3 -I`. Work in the session scratchpad: `$S` below
-is a new `dream-<date>` directory in it, with `digests/` and `extracts/`
+Run the scripts with `python3 -I`. Work in the session scratchpad: `$S` below is
+a new `dream-<date>` directory in it, with `digests/` and `extracts/`
 directories made before step 1.
 
 ## 1. List and digest
@@ -50,13 +50,13 @@ One `sonnet` agent per digest, in the background, with this prompt filled in:
 >
 > `## Knowledge` — what someone working in this area later would want to know
 > and could not get from the code: decisions and why, how a system really
-> behaved, gotchas and their fixes, who owns or decided what, the state work
-> was left in (PRs, branches, tickets by number). Put each fact under a
-> `### <path>` heading naming where it belongs in the knowledge base, following
-> the layout in `~/knowledge-base/AGENTS.md` (for example
-> `### ionics/projects/honcho`, `### ionics/systems/tinycastle`,
-> `### dotfiles`, `### work`). Give absolute dates. Skip narration of what was
-> tried, and anything the conversation shows was later found wrong.
+> behaved, gotchas and their fixes, who owns or decided what, the state work was
+> left in (PRs, branches, tickets by number). Put each fact under a `### <path>`
+> heading naming where it belongs in the knowledge base, following the layout in
+> `~/knowledge-base/AGENTS.md` (for example `### ionics/projects/honcho`,
+> `### ionics/systems/tinycastle`, `### dotfiles`, `### work`). Give absolute
+> dates. Skip narration of what was tried, and anything the conversation shows
+> was later found wrong.
 >
 > `## Instructions` — every time Ross told Claude how to work: corrections,
 > pushback on a kind of change, stated preferences. Quote him closely, say
@@ -75,21 +75,21 @@ One `sonnet` agent per digest, in the background, with this prompt filled in:
 python3 -I ~/.claude/skills/dream/scripts/transcripts.py group $S/extracts $S/grouped
 ```
 
-This leaves one file per area (`ionics__projects__honcho.md`, `dotfiles.md`,
-…) with that area's knowledge from every conversation, oldest first,
+This leaves one file per area (`ionics__projects__honcho.md`, `dotfiles.md`, …)
+with that area's knowledge from every conversation, oldest first,
 `_instructions-and-memory.md`, and `_writers.json`: for each area its `input`
-file, the knowledge-base directory it `owns`, and the nested directories it
-must `leave_alone` because another writer owns them. Read `_writers.json`
-yourself and pass each writer its entry.
+file, the knowledge-base directory it `owns`, and the nested directories it must
+`leave_alone` because another writer owns them. Read `_writers.json` yourself
+and pass each writer its entry.
 
-Start one `sonnet` agent per entry. Each one reads
-`~/knowledge-base/AGENTS.md`, the existing notes in its directory, and its
-input, then writes notes and indices in its directory, outside the ones it
-leaves alone: merge new knowledge into existing notes, let later knowledge
-replace earlier, and drop what the code or the real repo's `AGENTS.md` already
-says. Every directory it creates gets a `CLAUDE.md` holding only `@AGENTS.md`
-and an `AGENTS.md` index. It runs no git commands that change the repository
-and does not touch indices above its directory.
+Start one `sonnet` agent per entry. Each one reads `~/knowledge-base/AGENTS.md`,
+the existing notes in its directory, and its input, then writes notes and
+indices in its directory, outside the ones it leaves alone: merge new knowledge
+into existing notes, let later knowledge replace earlier, and drop what the code
+or the real repo's `AGENTS.md` already says. Every directory it creates gets a
+`CLAUDE.md` holding only `@AGENTS.md` and an `AGENTS.md` index. It runs no git
+commands that change the repository and does not touch indices above its
+directory.
 
 At the same time start one `sonnet` curator agent on
 `_instructions-and-memory.md`. It reads every memory file under

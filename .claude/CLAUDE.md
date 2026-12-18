@@ -17,10 +17,9 @@ proposing changes. An investigation question gets findings with evidence and no
 edits until I say what to do. A question about understanding a design is
 answered from the repo alone, without contacting clusters or lab systems.
 
-When I ask you to reword or reuse my text (PR descriptions, comments,
-messages), fix spelling and grammar and drop the parts specific to the old
-context, nothing more. Keep my structure and wording, and list what you
-changed.
+When I ask you to reword or reuse my text (PR descriptions, comments, messages),
+fix spelling and grammar and drop the parts specific to the old context, nothing
+more. Keep my structure and wording, and list what you changed.
 
 When designing APIs always follow the Google AIPs
 <https://google.aip.dev/general>. When referencing them is PRs and other docs
@@ -89,8 +88,8 @@ places (a tour of a change, "everywhere we do X"), use the tour tool.
 When you make a change create a tour to explain it.
 
 When I ask you to open a PR, ticket, artifact, doc or AIP link, open it in my
-Windows browser (`explorer.exe <url>` or `cmd.exe /c start <url>`) and also
-give me the link.
+Windows browser (`explorer.exe <url>` or `cmd.exe /c start <url>`) and also give
+me the link.
 
 ## Worktrees
 
