@@ -46,7 +46,7 @@
 Hardtime hints on the 4th quick repeat of `hjkl` (arrows are off entirely) with a
 better motion (`5j`, `Ctrl+D`, `w`/`f`, flash's `s`) but lets the key through.
 `:Hardtime report` lists the habits it has seen most; `Space+up` toggles it off
-and on (arrows come back while off). Inactive in the terminal. The mouse is off
+and on (arrows come back while off). Inactive in the terminal. The mouse is on
 by default; `Space+um` toggles it.
 
 ### Editing
@@ -577,7 +577,7 @@ newest with `tail -f "$(ls -t ~/.local/state/nvim/logs/messages-*.log | head -1)
 | Key        | Action                                              |
 | ---------- | --------------------------------------------------- |
 | `Space+uh` | Toggle inlay hints (off by default; current buffer) |
-| `Space+um` | Toggle the mouse (off by default)                   |
+| `Space+um` | Toggle the mouse (on by default)                    |
 | `Space+ur` | Toggle markdown rendering in this buffer (on by default in markdown files and agent chats) |
 
 ### Space+cf — Format (conform)

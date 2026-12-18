@@ -1,11 +1,11 @@
 local assert = require("luassert")
 
 describe("options", function()
-  it("starts with the mouse off", function()
-    vim.o.mouse = "a"
+  it("starts with the mouse on", function()
+    vim.o.mouse = ""
     package.loaded["config.options"] = nil
     require("config.options")
-    assert.equals("", vim.o.mouse)
+    assert.equals("a", vim.o.mouse)
   end)
 
   it("copies through the terminal by OSC 52 with no clipboard but the terminal's", function()
