@@ -14,14 +14,14 @@ two write the same files.
 `~/knowledge-base/AGENTS.md` says where knowledge goes and how a note is
 written. Read it first, and stop if the repository is missing.
 
-Scripts live in this skill's `scripts/` directory; run them with `python3 -I`.
-Work in the session scratchpad: `$S` below is a new `dream-<date>` directory in
-it.
+Run the scripts with `python3 -I`. Work in the session scratchpad: `$S` below
+is a new `dream-<date>` directory in it, with `digests/` and `extracts/`
+directories made before step 1.
 
 ## 1. List and digest
 
 ```bash
-python3 -I scripts/transcripts.py list > $S/pending.jsonl
+python3 -I ~/.claude/skills/dream/scripts/transcripts.py list > $S/pending.jsonl
 ```
 
 Each line is a conversation with new content: its `path`, `slug`
@@ -31,7 +31,7 @@ one up to the `end` the ledger will record, passing `--after <dreamed_until>`
 when it is set:
 
 ```bash
-python3 -I scripts/transcripts.py digest <path> --until <end> [--after <dreamed_until>] > $S/digests/<slug>.md
+python3 -I ~/.claude/skills/dream/scripts/transcripts.py digest <path> --until <end> [--after <dreamed_until>] > $S/digests/<slug>.md
 ```
 
 Tell Ross how many conversations and roughly how many tokens (digest bytes / 4)
@@ -72,7 +72,7 @@ One `haiku` agent per digest, in the background, with this prompt filled in:
 ## 3. Write the knowledge base (Sonnet)
 
 ```bash
-python3 -I scripts/transcripts.py group $S/extracts $S/grouped
+python3 -I ~/.claude/skills/dream/scripts/transcripts.py group $S/extracts $S/grouped
 ```
 
 This leaves one file per area (`ionics__projects__honcho.md`, `dotfiles.md`,
@@ -105,7 +105,7 @@ Finish with an empty commit recording every conversation in `pending.jsonl`,
 with or without knowledge, so the next run skips it:
 
 ```bash
-python3 -I scripts/transcripts.py ledger $S/pending.jsonl --subject "Dream <date>: <n> conversations" \
+python3 -I ~/.claude/skills/dream/scripts/transcripts.py ledger $S/pending.jsonl --subject "Dream <date>: <n> conversations" \
     | git -C ~/knowledge-base commit --allow-empty -F -
 ```
 
