@@ -15,7 +15,7 @@ def test_list_skips_programs_temp_dirs_and_subagents(tmp_path):
     write_transcript(projects / "scratch" / "test.jsonl", [user("hi", "10:00", cwd="/tmp")])
     write_transcript(projects / "ionics" / "human" / "subagents" / "agent.jsonl", [user("sub", "10:00")])
 
-    pending = list(transcripts.list_pending(projects, dreamed={}))
+    pending = list(transcripts.list_pending(projects, dreamed_by_session={}))
 
     assert [c.session_id for c in pending] == ["human"]
 
@@ -25,7 +25,7 @@ def test_list_skips_a_transcript_without_timestamps(tmp_path):
     write_transcript(projects / "p" / "stampless.jsonl", [{k: v for k, v in user("hi", "10:00").items() if k != "timestamp"}])
     write_transcript(projects / "p" / "fine.jsonl", [user("hi", "10:00")])
 
-    assert [c.session_id for c in transcripts.list_pending(projects, dreamed={})] == ["fine"]
+    assert [c.session_id for c in transcripts.list_pending(projects, dreamed_by_session={})] == ["fine"]
 
 
 def test_list_drops_conversations_dreamed_to_their_end_but_keeps_new_turns(tmp_path):
@@ -40,8 +40,8 @@ def test_list_drops_conversations_dreamed_to_their_end_but_keeps_new_turns(tmp_p
         "-m", f"Dream-Session: done {stamp('10:00')}\nDream-Session: grown {stamp('10:00')}",
     )
 
-    dreamed = transcripts.get_dreamed_until(knowledge_base)
-    pending = list(transcripts.list_pending(projects, dreamed))
+    dreamed_by_session = transcripts.get_dreamed_until(knowledge_base)
+    pending = list(transcripts.list_pending(projects, dreamed_by_session))
 
     assert [(c.session_id, c.new_text_chars) for c in pending] == [("grown", len("new"))]
 
@@ -153,17 +153,17 @@ def test_group_gives_a_nested_area_to_the_area_enclosing_it(tmp_path):
     assert len(groups["ionics__projects.md"]) == 2
 
 
-def stamp(clock: str) -> str:
-    return f"2026-12-01T{clock}:00.000Z"
+def stamp(time_of_day: str) -> str:
+    return f"2026-12-01T{time_of_day}:00.000Z"
 
 
-def user(content, clock, entrypoint="agentic-nvim", cwd="/home/ross/ionics", **extra):
+def user(content, time_of_day, entrypoint="agentic-nvim", cwd="/home/ross/ionics", **extra):
     message = {"role": "user", "content": content}
-    return {"type": "user", "timestamp": stamp(clock), "entrypoint": entrypoint, "cwd": cwd, "message": message} | extra
+    return {"type": "user", "timestamp": stamp(time_of_day), "entrypoint": entrypoint, "cwd": cwd, "message": message} | extra
 
 
-def assistant(content, clock):
-    return {"type": "assistant", "timestamp": stamp(clock), "message": {"role": "assistant", "content": content}}
+def assistant(content, time_of_day):
+    return {"type": "assistant", "timestamp": stamp(time_of_day), "message": {"role": "assistant", "content": content}}
 
 
 def write_transcript(path: Path, records: list[dict]) -> None:

@@ -69,8 +69,8 @@ def main() -> None:
 
     match args.command:
         case "list":
-            dreamed = get_dreamed_until(args.knowledge_base)
-            for conversation in list_pending(args.projects, dreamed):
+            dreamed_by_session = get_dreamed_until(args.knowledge_base)
+            for conversation in list_pending(args.projects, dreamed_by_session):
                 print(json.dumps(asdict(conversation) | {"slug": conversation.slug}))
         case "digest":
             sys.stdout.writelines(render_digest(read_records(args.transcript), args.after, args.until))
@@ -87,11 +87,11 @@ def render_ledger(subject: str, pending: list[dict]) -> str:
     return f"{subject}\n\n{trailers}\n"
 
 
-def list_pending(projects: Path, dreamed: dict[str, str]) -> Iterator[Conversation]:
+def list_pending(projects: Path, dreamed_by_session: dict[str, str]) -> Iterator[Conversation]:
     # Subagent transcripts sit two levels deeper; their reports reach the parent.
     for path in sorted(projects.glob("*/*.jsonl")):
         try:
-            conversation = summarise(path, dreamed)
+            conversation = load_conversation(path, dreamed_by_session)
         except FileNotFoundError:
             continue
         if conversation and conversation.new_text_chars:
@@ -105,15 +105,15 @@ def get_dreamed_until(knowledge_base: Path) -> dict[str, str]:
         text=True,
         check=True,
     ).stdout
-    dreamed: dict[str, str] = {}
+    dreamed_by_session: dict[str, str] = {}
     for line in log.splitlines():
         session_id, _, until = line.strip().partition(" ")
-        if until and until > dreamed.get(session_id, ""):
-            dreamed[session_id] = until
-    return dreamed
+        if until and until > dreamed_by_session.get(session_id, ""):
+            dreamed_by_session[session_id] = until
+    return dreamed_by_session
 
 
-def summarise(path: Path, dreamed: dict[str, str]) -> Conversation | None:
+def load_conversation(path: Path, dreamed_by_session: dict[str, str]) -> Conversation | None:
     records = list(read_records(path))
     users = [r for r in records if r.get("type") == "user"]
     stamps = [r["timestamp"] for r in records if "timestamp" in r]
@@ -121,7 +121,7 @@ def summarise(path: Path, dreamed: dict[str, str]) -> Conversation | None:
     if not users or not stamps or not is_interactive(users[0]):
         return None
     session_id = path.stem
-    dreamed_until = dreamed.get(session_id)
+    dreamed_until = dreamed_by_session.get(session_id)
     titles = [r["customTitle"] for r in records if r.get("type") == "custom-title"]
     return Conversation(
         session_id=session_id,
@@ -143,7 +143,7 @@ def is_interactive(first_user: dict) -> bool:
 
 
 def message_texts(records: list[dict], after: str | None) -> Iterator[str]:
-    for record in dialogue(records, after, until=None):
+    for record in turns_between(records, after, until=None):
         for block in content_blocks(record):
             if block.get("type") == "text":
                 yield block.get("text", "")
@@ -152,7 +152,7 @@ def message_texts(records: list[dict], after: str | None) -> Iterator[str]:
 def render_digest(records: Iterator[dict], after: str | None, until: str | None) -> Iterator[str]:
     records = list(records)
     tool_names: dict[str, str] = {}
-    for record in dialogue(records, after, until):
+    for record in turns_between(records, after, until):
         speaker = "Ross" if record["type"] == "user" else "Claude"
         for block in content_blocks(record):
             match block.get("type"):
@@ -170,7 +170,7 @@ def render_digest(records: Iterator[dict], after: str | None, until: str | None)
                     yield f"← {clip(result_text(block.get('content')), limit)}\n"
 
 
-def dialogue(records: list[dict], after: str | None, until: str | None) -> Iterator[dict]:
+def turns_between(records: list[dict], after: str | None, until: str | None) -> Iterator[dict]:
     for record in records:
         # Meta records are harness notes, compact summaries restate earlier turns.
         if record.get("type") not in ("user", "assistant") or record.get("isMeta") or record.get("isCompactSummary"):
