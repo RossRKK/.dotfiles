@@ -123,7 +123,7 @@ comment or a conversation -- add a one-line entry here with a short why.
   be linted, tested and read. Prefer python over bash. Prefer python over
   argparse, except where it is simpler to not have to introduce a dependency.
 - Invalid states should be unrepresentable: enums, newtypes and literal unions,
-  not strings or bool-plus-optional combinations.
+  not strings or bool-plus-optional combinations. Use packages like `nutype`
 - No sentinel values for "absent" (`""`, `-1`, `0`): use an option type. Proto
   fields are the exception (AIP-149).
 - Parse at the boundary: wire types don't leak into decision code.
