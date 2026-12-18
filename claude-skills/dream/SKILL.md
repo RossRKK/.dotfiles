@@ -6,10 +6,10 @@ description: Distil Ross's Claude Code conversations into the knowledge base at 
 # Dream
 
 Read every conversation the knowledge base has not taken in yet, and file what
-was learned. Haiku agents read the conversations and pull out what is worth
-keeping, because most of a transcript is tool output and narration; Sonnet
-agents write the knowledge base from those extracts, one agent per area so no
-two write the same files.
+was learned. Sonnet agents read each conversation and pull out what is worth
+keeping, because most of a transcript is tool output and narration; more
+Sonnet agents write the knowledge base from those extracts, one agent per area
+so no two write the same files.
 
 `~/knowledge-base/AGENTS.md` says where knowledge goes and how a note is
 written. Read it first, and stop if the repository is missing.
@@ -39,9 +39,9 @@ are pending before going on. Past 20 conversations, run steps 2 and 3 as a
 Workflow (invoking `/dream` is the opt-in): load the `workflow-authoring` skill
 and put each step in its own phase.
 
-## 2. Extract (Haiku)
+## 2. Extract (Sonnet)
 
-One `haiku` agent per digest, in the background, with this prompt filled in:
+One `sonnet` agent per digest, in the background, with this prompt filled in:
 
 > Read `<digest path>`, a Claude Code conversation between Ross (a software
 > engineer at OxIonics, now IonQ) and Claude, started in `<cwd>`. Write
@@ -100,7 +100,9 @@ At the same time start one `sonnet` curator agent on
   `MEMORY.md` index in step;
 - returns, without editing any `CLAUDE.md` or `AGENTS.md`, each instruction Ross
   gave in two or more conversations that nothing loaded captures, with where it
-  belongs and the conversations that show it.
+  belongs and the conversations that show it. It leaves out what agents already
+  do by default or a skill already tells them to: on 2026-12-18 Ross turned
+  down "tours start with plain-language background" for that reason.
 
 ## 4. Commit
 
