@@ -130,6 +130,15 @@ def test_group_puts_a_long_conversation_after_one_that_ended_before_it(tmp_path)
     assert ["bbbbbbbb" in s for s in groups["work.md"]] == [True, False]
 
 
+def test_group_reads_decorated_headings_and_repo_prefixed_paths(tmp_path):
+    extract = tmp_path / "2026-12-01_2026-12-01_aaaaaaaa.md"
+    extract.write_text("## Knowledge:\n\n### `~/knowledge-base/work`\n\nteam fact\n\n## Memory (none)\n")
+
+    groups = transcripts.group_extracts([extract])
+
+    assert list(groups) == ["work.md"]
+
+
 def test_group_gives_a_nested_area_to_the_area_enclosing_it(tmp_path):
     extract = tmp_path / "2026-12-01_2026-12-01_aaaaaaaa.md"
     extract.write_text(

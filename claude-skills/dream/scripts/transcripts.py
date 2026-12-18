@@ -250,9 +250,12 @@ def split_sections(text: str) -> Iterator[tuple[str, str | None, str]]:
             if heading:
                 yield heading, path, "\n".join(lines)
             if line.startswith("## "):
-                heading, path = line[3:].strip(), None
+                # Models decorate headings ("Knowledge:", "Knowledge (none)"); the first word names it.
+                heading, path = line[3:].split()[0].strip(":").capitalize(), None
             else:
                 path = line[4:].strip().strip("`/")
+                for prefix in ("~/knowledge-base/", "knowledge-base/"):
+                    path = path.removeprefix(prefix)
             lines = []
         else:
             lines.append(line)
