@@ -1,0 +1,124 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import transcripts  # noqa: E402
+
+
+def test_list_skips_programs_temp_dirs_and_subagents(tmp_path):
+    projects = tmp_path / "projects"
+    write_transcript(projects / "ionics" / "human.jsonl", [user("hello", "10:00")])
+    write_transcript(projects / "resolver" / "bot.jsonl", [user("fix CI", "10:00", entrypoint="sdk-cli")])
+    write_transcript(projects / "scratch" / "test.jsonl", [user("hi", "10:00", cwd="/tmp")])
+    write_transcript(projects / "ionics" / "human" / "subagents" / "agent.jsonl", [user("sub", "10:00")])
+
+    pending = list(transcripts.list_pending(projects, dreamed={}))
+
+    assert [c.session_id for c in pending] == ["human"]
+
+
+def test_list_drops_conversations_dreamed_to_their_end_but_keeps_new_turns(tmp_path):
+    projects = tmp_path / "projects"
+    write_transcript(projects / "p" / "done.jsonl", [user("old", "10:00")])
+    write_transcript(projects / "p" / "grown.jsonl", [user("old", "10:00"), user("new", "11:00")])
+    knowledge_base = tmp_path / "kb"
+    git(knowledge_base, "init", "-q")
+    git(
+        knowledge_base,
+        "commit", "-q", "--allow-empty", "-m", "Dream",
+        "-m", f"Dream-Session: done {stamp('10:00')}\nDream-Session: grown {stamp('10:00')}",
+    )
+
+    dreamed = transcripts.get_dreamed_until(knowledge_base)
+    pending = list(transcripts.list_pending(projects, dreamed))
+
+    assert [(c.session_id, c.new_text_chars) for c in pending] == [("grown", len("new"))]
+
+
+def test_slug_names_the_dates_the_conversation_spans():
+    conversation = transcripts.Conversation(
+        session_id="0088bb2b-ea7d", path="", cwd="", title=None,
+        start="2026-12-17T23:00:00Z", end="2026-12-18T01:00:00Z", dreamed_until=None, new_text_chars=1,
+    )
+
+    assert conversation.slug == "2026-12-17_2026-12-18_0088bb2b"
+
+
+def test_digest_keeps_messages_and_cuts_tool_output_and_pastes():
+    records = [
+        user("<local-command-caveat>", "09:00", isMeta=True),
+        user("x" * (transcripts.PASTE_CHARS + 10), "10:00"),
+        assistant([{"type": "thinking", "thinking": "private"}, {"type": "text", "text": "On it."}], "10:01"),
+        assistant([{"type": "tool_use", "id": "b", "name": "Bash", "input": {"description": "List files"}}], "10:02"),
+        user([{"type": "tool_result", "tool_use_id": "b", "content": "y" * 1000}], "10:03"),
+        assistant([{"type": "tool_use", "id": "a", "name": "Agent", "input": {"prompt": "go"}}], "10:04"),
+        user([{"type": "tool_result", "tool_use_id": "a", "content": [{"type": "text", "text": "z" * 1000}]}], "10:05"),
+    ]
+
+    digest = "".join(transcripts.render_digest(iter(records), after=None))
+
+    assert "caveat" not in digest and "private" not in digest
+    assert "On it." in digest
+    assert "10 more characters pasted" in digest
+    assert "→ Bash: List files" in digest
+    assert f"← {'y' * transcripts.RESULT_CHARS}…" in digest
+    assert f"← {'z' * 1000}\n" in digest
+
+
+def test_digest_after_drops_turns_already_dreamed():
+    records = [user("old", "10:00"), user("new", "11:00")]
+
+    digest = "".join(transcripts.render_digest(iter(records), after=stamp("10:00")))
+
+    assert "new" in digest and "old" not in digest
+
+
+def test_group_files_knowledge_by_area_oldest_first(tmp_path):
+    extracts = tmp_path / "extracts"
+    extracts.mkdir()
+    (extracts / "2026-12-02_2026-12-02_bbbbbbbb.md").write_text(
+        "## Knowledge\n\n### ionics/projects/honcho/slot-api\n\nlater fact\n\n"
+        "## Instructions\n\n- keep it short\n\n## Memory\n\n"
+    )
+    (extracts / "2026-12-01_2026-12-01_aaaaaaaa.md").write_text(
+        "## Knowledge\n\n### ionics/projects/honcho\n\nearlier fact\n\n### work\n\nteam fact\n"
+    )
+
+    groups = transcripts.group_extracts(sorted(extracts.glob("*.md")))
+
+    honcho = groups["ionics__projects__honcho.md"]
+    assert [s.splitlines()[0] for s in honcho] == [
+        "## Knowledge: ionics/projects/honcho · 2026-12-01_2026-12-01_aaaaaaaa",
+        "## Knowledge: ionics/projects/honcho/slot-api · 2026-12-02_2026-12-02_bbbbbbbb",
+    ]
+    assert "team fact" in groups["work.md"][0]
+    assert groups["_instructions-and-memory.md"] == [
+        "## Instructions · 2026-12-02_2026-12-02_bbbbbbbb\n\n- keep it short\n"
+    ]
+
+
+def stamp(clock: str) -> str:
+    return f"2026-12-01T{clock}:00.000Z"
+
+
+def user(content, clock, entrypoint="agentic-nvim", cwd="/home/ross/ionics", **extra):
+    message = {"role": "user", "content": content}
+    return {"type": "user", "timestamp": stamp(clock), "entrypoint": entrypoint, "cwd": cwd, "message": message} | extra
+
+
+def assistant(content, clock):
+    return {"type": "assistant", "timestamp": stamp(clock), "message": {"role": "assistant", "content": content}}
+
+
+def write_transcript(path: Path, records: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(record) + "\n" for record in records))
+
+
+def git(repo: Path, *args: str) -> None:
+    repo.mkdir(parents=True, exist_ok=True)
+    identity = ["-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "-C", str(repo), *identity, *args], check=True)

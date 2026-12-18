@@ -149,6 +149,12 @@
           nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pytest ])) ];
         } "pytest -q -p no:cacheprovider ${./agy-plugins}/claude-compat/tests && touch $out";
 
+      checks.x86_64-linux.dream-scripts =
+        let pkgs = pkgsLinux "x86_64-linux"; in
+        pkgs.runCommand "dream-scripts" {
+          nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pytest ])) pkgs.git ];
+        } "pytest -q -p no:cacheprovider ${./claude-skills/dream}/tests && touch $out";
+
       homeConfigurations."rossrkk@personal" = home-manager.lib.homeManagerConfiguration {
         pkgs = pkgsLinux "x86_64-linux";
         modules = [

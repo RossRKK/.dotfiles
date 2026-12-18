@@ -215,6 +215,7 @@ in
       ".claude/skills/post-process".source = link "claude-skills/post-process";
       ".claude/skills/triage".source = link "claude-skills/triage";
       ".claude/skills/pr".source = link "claude-skills/pr";
+      ".claude/skills/dream".source = link "claude-skills/dream";
       # Out-of-store so new agent types load without a switch.
       ".claude/agents".source = link "claude-agents";
       # Antigravity (agy): share Claude's global instructions, skills, subagents and mods.
