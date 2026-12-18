@@ -1,12 +1,4 @@
-"""List Claude Code conversations still to be dreamed, and digest one for reading.
-
-`list` prints one JSON object per interactive conversation with content newer than
-what the knowledge base has already taken in. `digest` prints a conversation as
-compact markdown: every human and assistant message in full, tool calls on one
-line, tool results cut short. `group` regroups the per-conversation extracts
-written from those digests into one file per knowledge-base area, oldest first,
-plus one file of the instructions and memory corrections they found.
-"""
+"""List, digest and group Claude Code conversations for the dream skill's knowledge base."""
 
 import argparse
 import json
@@ -16,8 +8,7 @@ from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-# The knowledge base records each conversation it has taken in with this commit
-# trailer: "<session id> <timestamp of the last record read>".
+# Commit trailer marking how far the knowledge base holds a conversation: "<session id> <last timestamp read>".
 TRAILER = "Dream-Session"
 
 # Results of these tools are other agents' reports, so they carry the findings.
@@ -28,6 +19,7 @@ CALL_CHARS = 200
 # Longer human messages are pasted logs or handoffs from tools; their head says what they are.
 PASTE_CHARS = 4000
 
+# Sessions started in a temp dir (Linux or macOS) are scripted runs, not Ross's work.
 TEMP_ROOTS = ("/tmp/", "/private/tmp/", "/var/folders/")
 
 
@@ -39,7 +31,7 @@ class Conversation:
     title: str | None
     start: str
     end: str
-    # Timestamp of the last record the knowledge base already holds, if any.
+    # Timestamp of the last record the knowledge base already holds.
     dreamed_until: str | None
     # Characters of human and assistant text after dreamed_until.
     new_text_chars: int
@@ -172,7 +164,7 @@ def render_digest(records: Iterator[dict], after: str | None, until: str | None)
 
 def turns_between(records: list[dict], after: str | None, until: str | None) -> Iterator[dict]:
     for record in records:
-        # Meta records are harness notes, compact summaries restate earlier turns.
+        # Meta records are harness notes; compact summaries restate earlier turns.
         if record.get("type") not in ("user", "assistant") or record.get("isMeta") or record.get("isCompactSummary"):
             continue
         # Slash commands such as /rename and /color are recorded as tagged user text.
@@ -211,13 +203,7 @@ def clip(text: str, limit: int) -> str:
 
 
 def group_extracts(extracts: list[Path]) -> dict[str, list[str]]:
-    """Map each output file name to its sections, in the order of the extracts given.
-
-    An extract is markdown with `## Knowledge`, `## Instructions` and `## Memory`
-    sections; under Knowledge, each `### <knowledge-base path>` heading starts the
-    knowledge for that path. Extract names start with the conversation's start
-    date, so sorted names put the oldest knowledge first.
-    """
+    """Group extract sections by output file, in the order their conversations ended."""
     groups: dict[str, list[str]] = {}
     for extract in sorted(extracts, key=ended_on):
         for heading, path, body in split_sections(extract.read_text()):
@@ -268,7 +254,7 @@ def split_sections(text: str) -> Iterator[tuple[str, str | None, str]]:
 
 
 def area_of(path: str | None) -> str:
-    """The file stem one writer owns: a repo's project or system, else its top directory."""
+    """The file stem one writer owns: an ionics project or system, else the path's first two levels."""
     parts = (path or "unsorted").split("/")
     depth = 3 if parts[0] == "ionics" and len(parts) > 2 and parts[1] in ("projects", "systems") else 2
     return "__".join(parts[:depth])
