@@ -58,6 +58,7 @@ def main() -> None:
     digest = commands.add_parser("digest", help="one conversation as compact markdown")
     digest.add_argument("transcript", type=Path)
     digest.add_argument("--after", help="only records after this timestamp")
+    digest.add_argument("--until", help="only records up to this timestamp")
     group = commands.add_parser("group", help="regroup extracts by knowledge-base area")
     group.add_argument("extracts", type=Path, help="directory of <slug>.md extracts")
     group.add_argument("out", type=Path)
@@ -72,7 +73,7 @@ def main() -> None:
             for conversation in list_pending(args.projects, dreamed):
                 print(json.dumps(asdict(conversation) | {"slug": conversation.slug}))
         case "digest":
-            sys.stdout.writelines(render_digest(read_records(args.transcript), args.after))
+            sys.stdout.writelines(render_digest(read_records(args.transcript), args.after, args.until))
         case "group":
             write_groups(group_extracts(sorted(args.extracts.glob("*.md"))), args.out)
         case "ledger":
@@ -142,16 +143,16 @@ def is_interactive(first_user: dict) -> bool:
 
 
 def message_texts(records: list[dict], after: str | None) -> Iterator[str]:
-    for record in dialogue(records, after):
+    for record in dialogue(records, after, until=None):
         for block in content_blocks(record):
             if block.get("type") == "text":
                 yield block.get("text", "")
 
 
-def render_digest(records: Iterator[dict], after: str | None) -> Iterator[str]:
+def render_digest(records: Iterator[dict], after: str | None, until: str | None) -> Iterator[str]:
     records = list(records)
     tool_names: dict[str, str] = {}
-    for record in dialogue(records, after):
+    for record in dialogue(records, after, until):
         speaker = "Ross" if record["type"] == "user" else "Claude"
         for block in content_blocks(record):
             match block.get("type"):
@@ -169,12 +170,13 @@ def render_digest(records: Iterator[dict], after: str | None) -> Iterator[str]:
                     yield f"← {clip(result_text(block.get('content')), limit)}\n"
 
 
-def dialogue(records: list[dict], after: str | None) -> Iterator[dict]:
+def dialogue(records: list[dict], after: str | None, until: str | None) -> Iterator[dict]:
     for record in records:
         # Meta records are harness notes, compact summaries restate earlier turns.
         if record.get("type") not in ("user", "assistant") or record.get("isMeta") or record.get("isCompactSummary"):
             continue
-        if after and record.get("timestamp", "") <= after:
+        stamp = record.get("timestamp", "")
+        if (after and stamp <= after) or (until and stamp > until):
             continue
         yield record
 

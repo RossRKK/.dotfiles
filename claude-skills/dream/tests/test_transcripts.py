@@ -69,7 +69,7 @@ def test_digest_keeps_messages_and_cuts_tool_output_and_pastes():
         user([{"type": "tool_result", "tool_use_id": "a", "content": [{"type": "text", "text": "z" * 1000}]}], "10:05"),
     ]
 
-    digest = "".join(transcripts.render_digest(iter(records), after=None))
+    digest = "".join(transcripts.render_digest(iter(records), after=None, until=None))
 
     assert "caveat" not in digest and "private" not in digest
     assert "On it." in digest
@@ -79,12 +79,12 @@ def test_digest_keeps_messages_and_cuts_tool_output_and_pastes():
     assert f"← {'z' * 1000}\n" in digest
 
 
-def test_digest_after_drops_turns_already_dreamed():
-    records = [user("old", "10:00"), user("new", "11:00")]
+def test_digest_keeps_only_turns_between_after_and_until():
+    records = [user("old", "10:00"), user("new", "11:00"), user("next run", "12:00")]
 
-    digest = "".join(transcripts.render_digest(iter(records), after=stamp("10:00")))
+    digest = "".join(transcripts.render_digest(iter(records), after=stamp("10:00"), until=stamp("11:00")))
 
-    assert "new" in digest and "old" not in digest
+    assert "new" in digest and "old" not in digest and "next run" not in digest
 
 
 def test_group_files_knowledge_by_area_oldest_first(tmp_path):

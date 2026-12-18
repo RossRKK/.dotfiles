@@ -27,10 +27,11 @@ python3 -I scripts/transcripts.py list > $S/pending.jsonl
 Each line is a conversation with new content: its `path`, `slug`
 (`<start date>_<end date>_<session id prefix>`), `title`, `cwd`, `end`, and
 `dreamed_until`, the point the knowledge base already holds it to. Digest each
-one, passing `--after <dreamed_until>` when it is set:
+one up to the `end` the ledger will record, passing `--after <dreamed_until>`
+when it is set:
 
 ```bash
-python3 -I scripts/transcripts.py digest <path> [--after <dreamed_until>] > $S/digests/<slug>.md
+python3 -I scripts/transcripts.py digest <path> --until <end> [--after <dreamed_until>] > $S/digests/<slug>.md
 ```
 
 Tell Ross how many conversations and roughly how many tokens (digest bytes / 4)
