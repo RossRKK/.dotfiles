@@ -20,6 +20,14 @@ def test_list_skips_programs_temp_dirs_and_subagents(tmp_path):
     assert [c.session_id for c in pending] == ["human"]
 
 
+def test_list_skips_a_transcript_without_timestamps(tmp_path):
+    projects = tmp_path / "projects"
+    write_transcript(projects / "p" / "stampless.jsonl", [{k: v for k, v in user("hi", "10:00").items() if k != "timestamp"}])
+    write_transcript(projects / "p" / "fine.jsonl", [user("hi", "10:00")])
+
+    assert [c.session_id for c in transcripts.list_pending(projects, dreamed={})] == ["fine"]
+
+
 def test_list_drops_conversations_dreamed_to_their_end_but_keeps_new_turns(tmp_path):
     projects = tmp_path / "projects"
     write_transcript(projects / "p" / "done.jsonl", [user("old", "10:00")])

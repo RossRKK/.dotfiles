@@ -116,10 +116,10 @@ def get_dreamed_until(knowledge_base: Path) -> dict[str, str]:
 def summarise(path: Path, dreamed: dict[str, str]) -> Conversation | None:
     records = list(read_records(path))
     users = [r for r in records if r.get("type") == "user"]
-    # if no one typed in it, or a program drove it, there is nothing of Ross's to learn
-    if not users or not is_interactive(users[0]):
-        return None
     stamps = [r["timestamp"] for r in records if "timestamp" in r]
+    # if no one typed in it, or a program drove it, there is nothing of Ross's to learn
+    if not users or not stamps or not is_interactive(users[0]):
+        return None
     session_id = path.stem
     dreamed_until = dreamed.get(session_id)
     titles = [r["customTitle"] for r in records if r.get("type") == "custom-title"]
