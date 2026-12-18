@@ -140,17 +140,22 @@ def test_group_reads_decorated_headings_and_repo_prefixed_paths(tmp_path):
     assert list(groups) == ["work.md"]
 
 
-def test_group_gives_a_nested_area_to_the_area_enclosing_it(tmp_path):
-    extract = tmp_path / "2026-12-01_2026-12-01_aaaaaaaa.md"
+def test_group_leaves_a_nested_area_to_its_own_writer(tmp_path):
+    extract = tmp_path / "extracts" / "2026-12-01_2026-12-01_aaaaaaaa.md"
+    extract.parent.mkdir()
     extract.write_text(
-        "## Knowledge\n\n### ionics/projects\n\nshared fact\n\n### ionics/projects/honcho\n\nhoncho fact\n\n"
-        "### ionics/systems/qa1\n\nsystem fact\n"
+        "## Knowledge\n\n### ionics\n\nrepo fact\n\n### ionics/projects/honcho\n\nhoncho fact\n\n"
+        "### ionics/systems/qa1\n\nsystem fact\n\n## Instructions\n\n- keep it short\n"
     )
 
-    groups = transcripts.group_extracts([extract])
+    transcripts.write_groups(transcripts.group_extracts([extract]), tmp_path / "grouped")
 
-    assert sorted(groups) == ["ionics__projects.md", "ionics__systems__qa1.md"]
-    assert len(groups["ionics__projects.md"]) == 2
+    writers = json.loads((tmp_path / "grouped" / "_writers.json").read_text())
+    assert writers == [
+        {"input": "ionics.md", "owns": "ionics", "leave_alone": ["ionics/projects/honcho", "ionics/systems/qa1"]},
+        {"input": "ionics__projects__honcho.md", "owns": "ionics/projects/honcho", "leave_alone": []},
+        {"input": "ionics__systems__qa1.md", "owns": "ionics/systems/qa1", "leave_alone": []},
+    ]
 
 
 def stamp(time_of_day: str) -> str:

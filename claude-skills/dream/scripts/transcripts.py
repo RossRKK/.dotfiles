@@ -212,7 +212,7 @@ def group_extracts(extracts: list[Path]) -> dict[str, list[str]]:
             name = f"{area_of(path)}.md" if heading == "Knowledge" else "_instructions-and-memory.md"
             title = f"{heading}: {path}" if path else heading
             groups.setdefault(name, []).append(f"## {title} · {extract.stem}\n\n{body.strip()}\n")
-    return fold_nested_areas(groups)
+    return groups
 
 
 def ended_on(extract: Path) -> tuple[str, str]:
@@ -221,15 +221,26 @@ def ended_on(extract: Path) -> tuple[str, str]:
     return end, extract.stem
 
 
-def fold_nested_areas(groups: dict[str, list[str]]) -> dict[str, list[str]]:
-    """Give each area's sections to its outermost enclosing area, so no two writers share files."""
-    areas = [name.removesuffix(".md").split("__") for name in groups]
-    folded: dict[str, list[str]] = {}
-    for name, sections in groups.items():
-        parts = name.removesuffix(".md").split("__")
-        owner = min((a for a in areas if parts[: len(a)] == a), key=len)
-        folded.setdefault("__".join(owner) + ".md", []).extend(sections)
-    return folded
+@dataclass(frozen=True)
+class Writer:
+    """One writer's share: its grouped input, the directory it owns, and nested directories other writers own."""
+
+    input: str
+    owns: str
+    leave_alone: list[str]
+
+
+def plan_writers(group_names: list[str]) -> list[Writer]:
+    """A writer per knowledge area; an area enclosing another leaves the inner one to its own writer."""
+    dirs = {name: name.removesuffix(".md").replace("__", "/") for name in group_names if not name.startswith("_")}
+    return [
+        Writer(
+            input=name,
+            owns=owned,
+            leave_alone=sorted(other for other in dirs.values() if other.startswith(f"{owned}/")),
+        )
+        for name, owned in sorted(dirs.items())
+    ]
 
 
 def split_sections(text: str) -> Iterator[tuple[str, str | None, str]]:
@@ -264,6 +275,8 @@ def write_groups(groups: dict[str, list[str]], out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for name, sections in groups.items():
         (out / name).write_text("\n".join(sections))
+    writers = [asdict(writer) for writer in plan_writers(list(groups))]
+    (out / "_writers.json").write_text(json.dumps(writers, indent=2) + "\n")
 
 
 def read_records(path: Path) -> Iterator[dict]:

@@ -76,15 +76,20 @@ python3 -I ~/.claude/skills/dream/scripts/transcripts.py group $S/extracts $S/gr
 ```
 
 This leaves one file per area (`ionics__projects__honcho.md`, `dotfiles.md`,
-…) with that area's knowledge from every conversation, oldest first, and
-`_instructions-and-memory.md`.
+…) with that area's knowledge from every conversation, oldest first,
+`_instructions-and-memory.md`, and `_writers.json`: for each area its `input`
+file, the knowledge-base directory it `owns`, and the nested directories it
+must `leave_alone` because another writer owns them. Read `_writers.json`
+yourself and pass each writer its entry.
 
-Start one `sonnet` agent per area file. Each one reads
-`~/knowledge-base/AGENTS.md`, the area's existing notes, and its area file,
-then writes notes and indices inside that area only: merge new knowledge into
-existing notes, let later knowledge replace earlier, and drop what the code or
-the real repo's `AGENTS.md` already says. It does not commit and does not touch
-indices above its area.
+Start one `sonnet` agent per entry. Each one reads
+`~/knowledge-base/AGENTS.md`, the existing notes in its directory, and its
+input, then writes notes and indices in its directory, outside the ones it
+leaves alone: merge new knowledge into existing notes, let later knowledge
+replace earlier, and drop what the code or the real repo's `AGENTS.md` already
+says. Every directory it creates gets a `CLAUDE.md` holding only `@AGENTS.md`
+and an `AGENTS.md` index. It runs no git commands that change the repository
+and does not touch indices above its directory.
 
 At the same time start one `sonnet` curator agent on
 `_instructions-and-memory.md`. It reads every memory file under
