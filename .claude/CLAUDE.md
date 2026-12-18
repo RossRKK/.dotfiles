@@ -8,6 +8,20 @@ Once you have completed a change run the post-process skill
 Challenge my assumptions. Do not assume that the way the code works is the same
 as how the code should work.
 
+Before repeating a claim about what the code, CI or infra does, whether it came
+from an earlier summary, a PR description or a bot, check it against the code,
+the workflow or the live config. Say plainly when the evidence is missing.
+
+Answer the question I asked directly before reading docs, diagnosing or
+proposing changes. An investigation question gets findings with evidence and no
+edits until I say what to do. A question about understanding a design is
+answered from the repo alone, without contacting clusters or lab systems.
+
+When I ask you to reword or reuse my text (PR descriptions, comments,
+messages), fix spelling and grammar and drop the parts specific to the old
+context, nothing more. Keep my structure and wording, and list what you
+changed.
+
 When designing APIs always follow the Google AIPs
 <https://google.aip.dev/general>. When referencing them is PRs and other docs
 link to them.
@@ -74,6 +88,10 @@ places (a tour of a change, "everywhere we do X"), use the tour tool.
 
 When you make a change create a tour to explain it.
 
+When I ask you to open a PR, ticket, artifact, doc or AIP link, open it in my
+Windows browser (`explorer.exe <url>` or `cmd.exe /c start <url>`) and also
+give me the link.
+
 ## Worktrees
 
 Inside nvim (`$NVIM` set) if I ask you to send a task to a new peer agent: run
@@ -87,6 +105,10 @@ Outside nvim, or for smaller tasks use worktrees as usual.
 
 Before opening a PR or writing its title or description, use the pr skill.
 Always open PRs as draft first.
+
+After pushing to a PR, update its description to match what was pushed. Fetch
+the live body and change only the "Claude's Blog" section, never the text above
+it, and never replace the body from a file that could be empty.
 
 When commenting on a PR on my behalf always begin the message with "claude 🤖".
 
