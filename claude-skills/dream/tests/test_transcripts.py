@@ -111,6 +111,17 @@ def test_group_files_knowledge_by_area_oldest_first(tmp_path):
     ]
 
 
+def test_group_puts_a_long_conversation_after_one_that_ended_before_it(tmp_path):
+    long = tmp_path / "2026-12-01_2026-12-10_aaaaaaaa.md"
+    short = tmp_path / "2026-12-05_2026-12-05_bbbbbbbb.md"
+    for extract in (long, short):
+        extract.write_text(f"## Knowledge\n\n### work\n\nfrom {extract.stem}\n")
+
+    groups = transcripts.group_extracts([long, short])
+
+    assert ["bbbbbbbb" in s for s in groups["work.md"]] == [True, False]
+
+
 def test_group_gives_a_nested_area_to_the_area_enclosing_it(tmp_path):
     extract = tmp_path / "2026-12-01_2026-12-01_aaaaaaaa.md"
     extract.write_text(

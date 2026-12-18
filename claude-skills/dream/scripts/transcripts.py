@@ -213,7 +213,7 @@ def group_extracts(extracts: list[Path]) -> dict[str, list[str]]:
     date, so sorted names put the oldest knowledge first.
     """
     groups: dict[str, list[str]] = {}
-    for extract in extracts:
+    for extract in sorted(extracts, key=ended_on):
         for heading, path, body in split_sections(extract.read_text()):
             if not body.strip():
                 continue
@@ -221,6 +221,12 @@ def group_extracts(extracts: list[Path]) -> dict[str, list[str]]:
             title = f"{heading}: {path}" if path else heading
             groups.setdefault(name, []).append(f"## {title} · {extract.stem}\n\n{body.strip()}\n")
     return fold_nested_areas(groups)
+
+
+def ended_on(extract: Path) -> tuple[str, str]:
+    """Sort key putting extracts in the order their conversations ended (see Conversation.slug)."""
+    _start, end, _session = extract.stem.split("_")
+    return end, extract.stem
 
 
 def fold_nested_areas(groups: dict[str, list[str]]) -> dict[str, list[str]]:
