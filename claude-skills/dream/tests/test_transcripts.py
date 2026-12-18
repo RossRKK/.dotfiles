@@ -69,6 +69,7 @@ def test_slug_names_the_dates_the_conversation_spans():
 def test_digest_keeps_messages_and_cuts_tool_output_and_pastes():
     records = [
         user("<local-command-caveat>", "09:00", isMeta=True),
+        user("<command-name>/color</command-name>", "09:30"),
         user("x" * (transcripts.PASTE_CHARS + 10), "10:00"),
         assistant([{"type": "thinking", "thinking": "private"}, {"type": "text", "text": "On it."}], "10:01"),
         assistant([{"type": "tool_use", "id": "b", "name": "Bash", "input": {"description": "List files"}}], "10:02"),
@@ -79,7 +80,7 @@ def test_digest_keeps_messages_and_cuts_tool_output_and_pastes():
 
     digest = "".join(transcripts.render_digest(iter(records), after=None, until=None))
 
-    assert "caveat" not in digest and "private" not in digest
+    assert "caveat" not in digest and "private" not in digest and "/color" not in digest
     assert "On it." in digest
     assert "10 more characters pasted" in digest
     assert "→ Bash: List files" in digest

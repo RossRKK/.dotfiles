@@ -175,6 +175,10 @@ def dialogue(records: list[dict], after: str | None, until: str | None) -> Itera
         # Meta records are harness notes, compact summaries restate earlier turns.
         if record.get("type") not in ("user", "assistant") or record.get("isMeta") or record.get("isCompactSummary"):
             continue
+        # Slash commands such as /rename and /color are recorded as tagged user text.
+        content = record.get("message", {}).get("content")
+        if isinstance(content, str) and content.lstrip().startswith(("<command-", "<local-command-")):
+            continue
         stamp = record.get("timestamp", "")
         if (after and stamp <= after) or (until and stamp > until):
             continue
