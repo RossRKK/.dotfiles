@@ -48,7 +48,7 @@ return {
         end,
       })
       -- The inbox refreshes in the background, so <leader>rq opens at once and the greeter
-      -- can show what's waiting. No resolver: issues on my PRs aren't pushed to pr-resolver.
+      -- can show what's waiting.
       require("util.reviewqueue").setup()
     end,
   },
