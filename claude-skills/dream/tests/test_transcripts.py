@@ -111,6 +111,19 @@ def test_group_files_knowledge_by_area_oldest_first(tmp_path):
     ]
 
 
+def test_group_gives_a_nested_area_to_the_area_enclosing_it(tmp_path):
+    extract = tmp_path / "2026-12-01_2026-12-01_aaaaaaaa.md"
+    extract.write_text(
+        "## Knowledge\n\n### ionics/projects\n\nshared fact\n\n### ionics/projects/honcho\n\nhoncho fact\n\n"
+        "### ionics/systems/qa1\n\nsystem fact\n"
+    )
+
+    groups = transcripts.group_extracts([extract])
+
+    assert sorted(groups) == ["ionics__projects.md", "ionics__systems__qa1.md"]
+    assert len(groups["ionics__projects.md"]) == 2
+
+
 def stamp(clock: str) -> str:
     return f"2026-12-01T{clock}:00.000Z"
 

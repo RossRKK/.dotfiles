@@ -220,7 +220,18 @@ def group_extracts(extracts: list[Path]) -> dict[str, list[str]]:
             name = f"{area_of(path)}.md" if heading == "Knowledge" else "_instructions-and-memory.md"
             title = f"{heading}: {path}" if path else heading
             groups.setdefault(name, []).append(f"## {title} · {extract.stem}\n\n{body.strip()}\n")
-    return groups
+    return fold_nested_areas(groups)
+
+
+def fold_nested_areas(groups: dict[str, list[str]]) -> dict[str, list[str]]:
+    """Give each area's sections to its outermost enclosing area, so no two writers share files."""
+    areas = [name.removesuffix(".md").split("__") for name in groups]
+    folded: dict[str, list[str]] = {}
+    for name, sections in groups.items():
+        parts = name.removesuffix(".md").split("__")
+        owner = min((a for a in areas if parts[: len(a)] == a), key=len)
+        folded.setdefault("__".join(owner) + ".md", []).extend(sections)
+    return folded
 
 
 def split_sections(text: str) -> Iterator[tuple[str, str | None, str]]:
