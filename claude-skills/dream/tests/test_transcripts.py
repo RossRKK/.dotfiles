@@ -38,6 +38,17 @@ def test_list_drops_conversations_dreamed_to_their_end_but_keeps_new_turns(tmp_p
     assert [(c.session_id, c.new_text_chars) for c in pending] == [("grown", len("new"))]
 
 
+def test_ledger_commit_records_every_conversation(tmp_path):
+    knowledge_base = tmp_path / "kb"
+    git(knowledge_base, "init", "-q")
+    pending = [{"session_id": "a", "end": stamp("10:00")}, {"session_id": "b", "end": stamp("11:00")}]
+    (tmp_path / "message").write_text(transcripts.render_ledger("Dream", pending))
+
+    git(knowledge_base, "commit", "-q", "--allow-empty", "-F", str(tmp_path / "message"))
+
+    assert transcripts.get_dreamed_until(knowledge_base) == {"a": stamp("10:00"), "b": stamp("11:00")}
+
+
 def test_slug_names_the_dates_the_conversation_spans():
     conversation = transcripts.Conversation(
         session_id="0088bb2b-ea7d", path="", cwd="", title=None,

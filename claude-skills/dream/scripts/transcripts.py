@@ -61,6 +61,9 @@ def main() -> None:
     group = commands.add_parser("group", help="regroup extracts by knowledge-base area")
     group.add_argument("extracts", type=Path, help="directory of <slug>.md extracts")
     group.add_argument("out", type=Path)
+    ledger = commands.add_parser("ledger", help="commit message recording conversations as dreamed")
+    ledger.add_argument("pending", type=Path, help="the output of list")
+    ledger.add_argument("--subject", required=True)
     args = parser.parse_args()
 
     match args.command:
@@ -72,6 +75,15 @@ def main() -> None:
             sys.stdout.writelines(render_digest(read_records(args.transcript), args.after))
         case "group":
             write_groups(group_extracts(sorted(args.extracts.glob("*.md"))), args.out)
+        case "ledger":
+            pending = [json.loads(line) for line in args.pending.read_text().splitlines() if line.strip()]
+            print(render_ledger(args.subject, pending))
+
+
+def render_ledger(subject: str, pending: list[dict]) -> str:
+    # Git reads trailers from the last paragraph only, so they share one.
+    trailers = "\n".join(f"{TRAILER}: {c['session_id']} {c['end']}" for c in pending)
+    return f"{subject}\n\n{trailers}\n"
 
 
 def list_pending(projects: Path, dreamed: dict[str, str]) -> Iterator[Conversation]:

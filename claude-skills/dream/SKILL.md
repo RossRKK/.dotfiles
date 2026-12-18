@@ -104,8 +104,8 @@ Finish with an empty commit recording every conversation in `pending.jsonl`,
 with or without knowledge, so the next run skips it:
 
 ```bash
-git -C ~/knowledge-base commit --allow-empty -m "Dream <date>: <n> conversations" \
-    -m "Dream-Session: <session id> <end>" …
+python3 -I scripts/transcripts.py ledger $S/pending.jsonl --subject "Dream <date>: <n> conversations" \
+    | git -C ~/knowledge-base commit --allow-empty -F -
 ```
 
 Report to Ross: the areas written, the memories changed, and the proposed
