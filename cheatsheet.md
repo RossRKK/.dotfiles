@@ -383,6 +383,8 @@ with the flag (profiles/desktop.nix); on Windows (WSL) `hms` writes its
 profiles/windows-neovide.nix). Its fonts are installed by hand once (right-click, "Install for me"):
 `0xProtoNerdFontMono-Regular.ttf`, `0xProtoNerdFontMono-Bold.ttf` (no Italic, so italics are slanted),
 `DejaVuSansMono.ttf`, `DejaVuSansMono-Bold.ttf` and `NotoSansSymbols2-Regular.otf`.
+On aether, `neovide-prometheus [file...]` opens Neovide on nvim running on
+prometheus over SSH (`.local/bin/nvim-ssh`); closing the window ends that nvim.
 
 So a branch becomes a project tab: its own checkout, terminals and buffer list,
 with your main checkout untouched in the tab next door — no stash, no

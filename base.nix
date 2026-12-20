@@ -204,6 +204,8 @@ in
         ".local/bin/worktree-tab"
         # Agents open files in the editor with it (.claude/CLAUDE.md).
         ".local/bin/nvim-open"
+        # Neovide's nvim on another machine (hosts/aether.nix).
+        ".local/bin/nvim-ssh"
         # Out-of-store so Claude can still append to it in place.
         ".claude/CLAUDE.md"
       ]

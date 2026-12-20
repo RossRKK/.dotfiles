@@ -23,6 +23,8 @@
   home.shellAliases = {
     # Primary rebuild for aether — this host is home-manager only, no nix-darwin.
     hms = "home-manager switch --flake ~/.dotfiles#rossrkk@aether";
+    # Neovide here, nvim on prometheus over the tailnet; files are prometheus paths.
+    neovide-prometheus = "NVIM_SSH_HOST=prometheus /Applications/Neovide.app/Contents/MacOS/neovide --fork --neovim-bin nvim-ssh";
   };
 
   home.username = "rossrkk";

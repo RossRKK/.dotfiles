@@ -1,0 +1,37 @@
+import importlib.util
+import subprocess
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+import pytest
+
+# The script has no .py suffix, so it is loaded by path.
+_loader = SourceFileLoader("nvim_ssh", str(Path(__file__).resolve().parents[1] / "nvim-ssh"))
+nvim_ssh = importlib.util.module_from_spec(importlib.util.spec_from_loader("nvim_ssh", _loader))
+_loader.exec_module(nvim_ssh)
+
+
+# prometheus logs in to fish; sh stands for any other machine.
+SHELLS = ["sh", "fish"]
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_an_argument_with_spaces_reaches_nvim_whole(shell):
+    command = nvim_ssh.ssh_command("prometheus", ["--embed", "--cmd", "let g:neovide = v:true"])
+
+    assert command[:3] == ["ssh", "prometheus", "--"]
+    assert remote_argv(shell, command[3]) == ["--embed", "--cmd", "let g:neovide = v:true"]
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_path_with_a_quote_reaches_nvim_whole(shell):
+    command = nvim_ssh.ssh_command("prometheus", ["it's here.txt"])
+
+    assert remote_argv(shell, command[3]) == ["it's here.txt"]
+
+
+def remote_argv(shell: str, remote_command: str) -> list[str]:
+    """The arguments nvim gets when shell runs remote_command, with nvim swapped for printf."""
+    shown = remote_command.replace(" nvim", " printf '%s\\0'", 1)
+    out = subprocess.run([shell, "-c", shown], capture_output=True, text=True, check=True).stdout
+    return out.split("\0")[:-1]
