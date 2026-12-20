@@ -40,6 +40,6 @@ def test_backslashes_and_shell_syntax_reach_nvim_unchanged(shell, arg):
 
 def remote_argv(shell: str, remote_command: str) -> list[str]:
     """The arguments nvim gets when shell runs remote_command, with nvim swapped for printf."""
-    shown = remote_command.replace(" nvim", " printf '%s\\0'", 1)
-    out = subprocess.run([shell, "-c", shown], capture_output=True, text=True, check=True).stdout
+    printf_command = remote_command.replace(" nvim", " printf '%s\\0'", 1)
+    out = subprocess.run([shell, "-c", printf_command], capture_output=True, text=True, check=True).stdout
     return out.split("\0")[:-1]
