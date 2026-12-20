@@ -43,29 +43,17 @@ describe("options", function()
       vim.g.neovide_input_macos_option_key_is_meta = nil
     end)
 
-    local function on(platform)
-      vim.fn.has = function(feature)
-        return feature == platform and 1 or 0
-      end
-    end
-
-    it("sends Meta from the left Option only, on macOS", function()
+    it("sends Meta from the left Option only, though nvim runs on Linux", function()
       vim.g.neovide = true
-      on("mac")
+      vim.fn.has = function(feature)
+        return feature == "linux" and 1 or 0
+      end
       load_options()
       assert.equals("only_left", vim.g.neovide_input_macos_option_key_is_meta)
     end)
 
-    it("is left alone off macOS", function()
-      vim.g.neovide = true
-      on("linux")
-      load_options()
-      assert.is_nil(vim.g.neovide_input_macos_option_key_is_meta)
-    end)
-
     it("is left alone outside Neovide", function()
       vim.g.neovide = nil
-      on("mac")
       load_options()
       assert.is_nil(vim.g.neovide_input_macos_option_key_is_meta)
     end)

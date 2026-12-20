@@ -36,8 +36,9 @@ opt.mouse = "a" -- <leader>um turns it off
 
 opt.swapfile = false
 
-if vim.g.neovide and vim.fn.has("mac") == 1 then
+if vim.g.neovide then
   -- Left Option sends <M-…> to nvim; right Option still composes ∫, é, etc.
+  -- Set whatever nvim runs on: Neovide on a Mac can drive nvim on Linux (nvim-ssh).
   vim.g.neovide_input_macos_option_key_is_meta = "only_left"
 end
 
