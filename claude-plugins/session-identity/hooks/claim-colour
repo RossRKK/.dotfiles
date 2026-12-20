@@ -13,6 +13,8 @@
 set -euo pipefail
 
 dir=${XDG_RUNTIME_DIR:-/tmp}/claude-agents
+# shellcheck source=../../lib/process
+. "${BASH_SOURCE[0]%/*}/../../lib/process"
 # Claude's /color names, most distinct first; orange last as it is Claude's own accent.
 palette='["red","blue","green","yellow","purple","cyan","pink","orange"]'
 
@@ -48,7 +50,7 @@ free() {
 
 # The colour <pid> holds a live claim to; fails when it holds none.
 claimed() {
-  [ "$(jq -r .pid_start "$dir/$1.colour" 2>/dev/null)" = "$(start_time "$1")" ] &&
+  [ "$(jq -r .pid_start "$dir/$1.colour" 2>/dev/null)" = "$(process_started "$1")" ] &&
     jq -er .colour "$dir/$1.colour"
 }
 
@@ -64,7 +66,7 @@ claim() {
 
 # Claims <colour> for <pid> and prints it.
 record() {
-  jq -nc --arg colour "$2" --argjson pid_start "$(start_time "$1")" \
+  jq -nc --arg colour "$2" --argjson pid_start "$(process_started "$1")" \
     '{colour: $colour, pid_start: $pid_start}' >"$dir/$1.colour.tmp"
   mv -f "$dir/$1.colour.tmp" "$dir/$1.colour"
   printf '%s\n' "$2"
@@ -76,7 +78,7 @@ live_colours() {
   for file in "$dir"/*.colour; do
     [ -e "$file" ] || continue
     pid=$(basename "$file" .colour)
-    if [ "$(jq -r .pid_start "$file" 2>/dev/null)" = "$(start_time "$pid")" ]; then
+    if [ "$(jq -r .pid_start "$file" 2>/dev/null)" = "$(process_started "$pid")" ]; then
       jq -r .colour "$file"
     else
       rm -f "$file"
@@ -86,24 +88,11 @@ live_colours() {
 
 # The nearest claude process above this script; fails when there is none.
 claude_pid() {
-  local pid=$PPID line
-  while [ "$pid" -gt 1 ] 2>/dev/null; do
-    # nix's binary is .claude-unwrapped, which comm truncates to 15 chars.
-    case $(cat "/proc/$pid/comm" 2>/dev/null) in
-    claude | .claude-unwrapp) echo "$pid" && return 0 ;;
-    esac
-    # ppid follows the state after the LAST ")", since comm may contain one.
-    line=$(cat "/proc/$pid/stat" 2>/dev/null) || return 1
-    pid=$(printf '%s' "${line##*) }" | cut -d' ' -f2)
-  done
+  local pid name
+  while read -r pid name; do
+    ! is_claude "$name" || { echo "$pid" && return 0; }
+  done < <(process_ancestry "$PPID")
   return 1
-}
-
-# starttime is field 22 of stat, i.e. the 20th after the parenthesised comm.
-start_time() {
-  local line
-  line=$(cat "/proc/$1/stat" 2>/dev/null) || return 0
-  printf '%s' "${line##*) }" | cut -d' ' -f20
 }
 
 main "$@"

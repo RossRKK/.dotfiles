@@ -10,12 +10,12 @@ setup() {
   # nix runs claude from a binary named .claude-unwrapped; the kernel keeps 15 chars of it.
   agent="$BATS_TEST_TMPDIR/.claude-unwrapped"
   ln -s "$(command -v bash)" "$agent"
+  # The stand-ins' claims stamp their start time with the hook's own helper.
+  export LIB="$BATS_TEST_DIRNAME/../../lib/process"
 }
 
 start_time() {
-  local line
-  line=$(cat "/proc/$1/stat")
-  printf '%s' "${line##*) }" | cut -d' ' -f20
+  (. "$LIB" && process_started "$1")
 }
 
 # Claims <colour> for a process that is still running.
@@ -35,7 +35,7 @@ claim_in_claude() {
 }
 
 @test "a session that already holds a colour keeps it" {
-  run "$agent" -c 'printf "{\"colour\":\"pink\",\"pid_start\":%s}\n" "$(cut -d" " -f22 /proc/$$/stat)" >"$1/$$.colour"
+  run "$agent" -c 'printf "{\"colour\":\"pink\",\"pid_start\":%s}\n" "$(. "$LIB" && process_started $$)" >"$1/$$.colour"
     sh -c "\"\$0\"" "$0" </dev/null' "$claim" "$claims"
   [ "$output" = pink ]
 }
@@ -93,20 +93,20 @@ prefer_in_claude() {
 }
 
 @test "a preferred colour replaces the session's own claim" {
-  run "$agent" -c 'printf "{\"colour\":\"pink\",\"pid_start\":%s}\n" "$(cut -d" " -f22 /proc/$$/stat)" >"$1/$$.colour"
+  run "$agent" -c 'printf "{\"colour\":\"pink\",\"pid_start\":%s}\n" "$(. "$LIB" && process_started $$)" >"$1/$$.colour"
     sh -c "\"\$0\" green" "$0" </dev/null' "$claim" "$claims"
   [ "$output" = green ]
 }
 
 @test "a session that already holds its preferred colour keeps it" {
-  run "$agent" -c 'printf "{\"colour\":\"green\",\"pid_start\":%s}\n" "$(cut -d" " -f22 /proc/$$/stat)" >"$1/$$.colour"
+  run "$agent" -c 'printf "{\"colour\":\"green\",\"pid_start\":%s}\n" "$(. "$LIB" && process_started $$)" >"$1/$$.colour"
     sh -c "\"\$0\" green" "$0" </dev/null' "$claim" "$claims"
   [ "$output" = green ]
 }
 
 # Runs `claim-colour --fresh` under a stand-in claude that holds <colour>; prints its output.
 fresh_from() {
-  "$agent" -c 'printf "{\"colour\":\"%s\",\"pid_start\":%s}\n" "$2" "$(cut -d" " -f22 /proc/$$/stat)" >"$1/$$.colour"
+  "$agent" -c 'printf "{\"colour\":\"%s\",\"pid_start\":%s}\n" "$2" "$(. "$LIB" && process_started $$)" >"$1/$$.colour"
     sh -c "\"\$0\" --fresh" "$0" </dev/null' "$claim" "$claims" "$1"
 }
 
@@ -123,7 +123,7 @@ fresh_from() {
 }
 
 @test "a fresh claim replaces the session's own claim" {
-  run "$agent" -c 'printf "{\"colour\":\"red\",\"pid_start\":%s}\n" "$(cut -d" " -f22 /proc/$$/stat)" >"$1/$$.colour"
+  run "$agent" -c 'printf "{\"colour\":\"red\",\"pid_start\":%s}\n" "$(. "$LIB" && process_started $$)" >"$1/$$.colour"
     sh -c "\"\$0\" --fresh" "$0" </dev/null; echo "$$"' "$claim" "$claims"
   [ "$(jq -r .colour "$claims/${lines[1]}.colour")" = blue ]
 }
