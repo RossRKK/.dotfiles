@@ -19,15 +19,15 @@ SHELLS = ["sh", "fish"]
 def test_an_argument_with_spaces_reaches_nvim_whole(shell):
     command = nvim_ssh.ssh_command("prometheus", ["--embed", "--cmd", "let g:neovide = v:true"])
 
-    assert command[:3] == ["ssh", "prometheus", "--"]
-    assert remote_argv(shell, command[3]) == ["--embed", "--cmd", "let g:neovide = v:true"]
+    assert command[:-1] == ["ssh", "-o", "BatchMode=yes", "prometheus", "--"]
+    assert remote_argv(shell, command[-1]) == ["--embed", "--cmd", "let g:neovide = v:true"]
 
 
 @pytest.mark.parametrize("shell", SHELLS)
 def test_a_path_with_a_quote_reaches_nvim_whole(shell):
     command = nvim_ssh.ssh_command("prometheus", ["it's here.txt"])
 
-    assert remote_argv(shell, command[3]) == ["it's here.txt"]
+    assert remote_argv(shell, command[-1]) == ["it's here.txt"]
 
 
 @pytest.mark.parametrize("shell", SHELLS)

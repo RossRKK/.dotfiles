@@ -30,7 +30,8 @@ def ssh_command(host: str, nvim_args: list[str]) -> list[str]:
     parse, so each argument is quoted to arrive as it was given.
     """
     remote = " ".join(["exec env AGENT_WORKTREES=1 nvim", *map(quote, nvim_args)])
-    return ["ssh", host, "--", remote]
+    # Neovide gives ssh no terminal, so a prompt for a password or host key would hang it.
+    return ["ssh", "-o", "BatchMode=yes", host, "--", remote]
 
 
 def quote(arg: str) -> str:
