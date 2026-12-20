@@ -32,6 +32,9 @@ event=${1:-busy}
 dir=${XDG_RUNTIME_DIR:-/tmp}/claude-agents
 mkdir -p "$dir"
 
+# shellcheck source=../../lib/process
+. "${BASH_SOURCE[0]%/*}/../../lib/process"
+
 payload=$(cat)
 get() { printf '%s' "$payload" | jq -r "$1 // empty" 2>/dev/null || true; }
 
@@ -77,8 +80,7 @@ current_state() {
 # child whose stdout is the task's output file: the payload carries only the id.
 record_task() {
   local agent=$1 id=$2 child output
-  for child in $(cat /proc/"$agent"/task/*/children 2>/dev/null); do
-    output=$(readlink "/proc/$child/fd/1" 2>/dev/null) || continue
+  while read -r child output; do
     [[ $output == */tasks/"$id".output ]] || continue
     jq -nc \
       --arg session "$session" \
@@ -87,12 +89,12 @@ record_task() {
       --arg command "$(get .tool_input.command)" \
       --arg output "$output" \
       --argjson pid "$child" \
-      --argjson pid_start "$(start_time "$child")" \
+      --argjson pid_start "$(process_started "$child")" \
       '{session: $session, id: $id, description: $description, command: $command,
         output: $output, pid: $pid, pid_start: $pid_start}' |
       write_atomically "$dir/$session.$id.task"
     return
-  done
+  done < <(process_outputs "$agent")
 }
 
 # The session the claude process <agent> first ran under, claimed the first time
@@ -101,19 +103,12 @@ record_task() {
 # one a dead process on the same pid left.
 chat_session() {
   local claim=$dir/$1.chat started
-  started=$(start_time "$1")
+  started=$(process_started "$1")
   if [ "$(jq -r .pid_start "$claim" 2>/dev/null)" != "$started" ]; then
     jq -nc --arg session "$session" --argjson pid_start "$started" \
       '{session: $session, pid_start: $pid_start}' | write_atomically "$claim"
   fi
   jq -r .session "$claim"
-}
-
-# starttime is field 22 of stat, i.e. the 20th after the parenthesised comm.
-start_time() {
-  local line
-  line=$(cat "/proc/$1/stat" 2>/dev/null) || return 0
-  printf '%s' "${line##*) }" | cut -d' ' -f20
 }
 
 write_atomically() {
@@ -132,18 +127,10 @@ write_atomically() {
 # its SessionEnd hook would otherwise leave a file that looks live forever.
 pids=
 agent=
-pid=$PPID
-while [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null; do
+while read -r pid name; do
   pids="$pids$pid "
-  # nix's binary is .claude-unwrapped, which comm truncates to 15 chars.
-  case $(cat "/proc/$pid/comm" 2>/dev/null) in
-  claude | .claude-unwrapp) [ -n "$agent" ] || agent=$pid ;;
-  esac
-  # /proc/<pid>/stat: ppid is the field after the parenthesised comm and state,
-  # and comm may itself contain spaces or brackets, so cut at the LAST ")".
-  line=$(cat "/proc/$pid/stat" 2>/dev/null) || break
-  pid=$(printf '%s' "${line##*) }" | cut -d' ' -f2)
-done
+  [ -n "$agent" ] || ! is_claude "$name" || agent=$pid
+done < <(process_ancestry "$PPID")
 : "${agent:=$PPID}"
 
 state=$event

@@ -34,9 +34,10 @@ run_with_background_task() {
   "$agent" -c '
     ( exec >"$0" 3>"$1"; exec sleep 600 3>&- ) &
     read -r <"$1" || true
-    echo "$! $(cut -d" " -f22 /proc/$!/stat)"
+    echo "$! $(. "$5" && process_started $!)"
     sh -c "\"\$0\" \"\$1\"; true" "$2" "$3" <<<"$4"
-    kill $!' "$task_output" "$BATS_TEST_TMPDIR/opened" "$hook" "$event" "$payload"
+    kill $!' "$task_output" "$BATS_TEST_TMPDIR/opened" "$hook" "$event" "$payload" \
+    "$BATS_TEST_DIRNAME/../../lib/process"
 }
 
 background_bash() {
@@ -52,7 +53,8 @@ background_bash() {
   read -r task_pid _ <<<"$(run_with_background_task "$task_output" ran "$(background_bash b1)")"
 
   run jq -c '{session, id, description, command, output, pid}' "$status_dir/s1.b1.task"
-  [ "$output" = "$(jq -nc --arg output "$task_output" \
+  # The path as the kernel gives it, symlinks resolved (macOS's /var is /private/var).
+  [ "$output" = "$(jq -nc --arg output "$(realpath "$task_output")" \
     --argjson pid "$task_pid" '{session: "s1", id: "b1", description: "Run the tests",
       command: "cargo test", output: $output, pid: $pid}')" ]
 }
