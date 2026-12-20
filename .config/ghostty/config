@@ -1,11 +1,6 @@
 # Send Shift+Enter as ESC+CR so Claude Code (and other apps) insert a
 # newline. This plain two-byte sequence survives tmux + nvim's terminal
 # buffer, unlike the Kitty-protocol CSI 13;2u encoding tmux strips.
-# Launch fish explicitly. The graphical session exports a stale SHELL=/bin/bash
-# (from before `chsh` to fish), which Ghostty would otherwise inherit. Pinning
-# the command here makes it independent of $SHELL.
-command = /usr/bin/env fish -l
-
 theme = TokyoNight Night
 
 keybind = shift+enter=text:\x1b\r
@@ -34,3 +29,6 @@ font-feature = -dlig
 # Slow down mouse-wheel scrolling (default is 3 = fast). Lower = slower;
 # try 0.5 if 1 is still too quick.
 mouse-scroll-multiplier = 0.5
+
+# What differs per OS (the shell, macOS's Option key), written by home-manager.
+config-file = ?~/.config/ghostty-platform

@@ -4,6 +4,7 @@
   imports = [
     ../base.nix
     ../profiles/neovide-config.nix
+    ../profiles/ghostty-config.nix
   ];
 
   programs.git.settings.user.email = "ross@rosskelso.com";

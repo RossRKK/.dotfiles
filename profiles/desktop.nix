@@ -4,10 +4,8 @@
   imports = [
     ./plasma.nix
     ./neovide-config.nix
+    ./ghostty-config.nix
   ];
-
-  xdg.configFile."ghostty".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles/.config/ghostty";
 
   home.packages = with pkgs; [
     ghostty
