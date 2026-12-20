@@ -3,6 +3,7 @@
 {
   imports = [
     ../base.nix
+    ../profiles/neovide-config.nix
   ];
 
   programs.git.settings.user.email = "ross@rosskelso.com";
