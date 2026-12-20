@@ -1,21 +1,12 @@
 #!/usr/bin/env python3
-"""Runs Neovide's nvim on another machine, over SSH.
-
-    NVIM_SSH_HOST=prometheus neovide --neovim-bin nvim-ssh [file...]
-
-Neovide's --neovim-bin takes a path, not a command line, so the host comes from
-$NVIM_SSH_HOST. Neovide talks to `nvim --embed` over its stdin and stdout, which
-ssh carries unchanged. Files to open are paths on the remote machine.
-
-The remote nvim runs with AGENT_WORKTREES=1, as Neovide's does everywhere else
-(profiles/desktop.nix, profiles/windows-neovide.nix).
-"""
+"""Runs Neovide's nvim on $NVIM_SSH_HOST: neovide --neovim-bin nvim-ssh [file...]"""
 
 import os
 import sys
 
 
 def main() -> None:
+    # --neovim-bin takes a path, not a command line, so the host can't be an argument.
     host = os.environ.get("NVIM_SSH_HOST")
     if not host:
         sys.exit("nvim-ssh: set NVIM_SSH_HOST to the machine to run nvim on")
@@ -24,11 +15,8 @@ def main() -> None:
 
 
 def ssh_command(host: str, nvim_args: list[str]) -> list[str]:
-    """The ssh argv running nvim with nvim_args on host.
-
-    ssh joins everything after the host into one string for the remote shell to
-    parse, so each argument is quoted to arrive as it was given.
-    """
+    # Neovide's nvim gives each agent its own worktree (util/worktree.lua).
+    # ssh hands the remote shell one string, so each argument is quoted to survive it.
     remote = " ".join(["exec env AGENT_WORKTREES=1 nvim", *map(quote, nvim_args)])
     # Neovide gives ssh no terminal, so a prompt for a password or host key would hang it.
     return ["ssh", "-o", "BatchMode=yes", host, "--", remote]
