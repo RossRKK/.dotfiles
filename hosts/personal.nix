@@ -6,6 +6,7 @@
     ../profiles/desktop.nix
     ../profiles/personal.nix
     ../voice/module.nix
+    ../opencode.nix
   ];
 
   home.shellAliases = {
