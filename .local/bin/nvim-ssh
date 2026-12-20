@@ -12,7 +12,6 @@ The remote nvim runs with AGENT_WORKTREES=1, as Neovide's does everywhere else
 """
 
 import os
-import shlex
 import sys
 
 
@@ -30,8 +29,18 @@ def ssh_command(host: str, nvim_args: list[str]) -> list[str]:
     ssh joins everything after the host into one string for the remote shell to
     parse, so each argument is quoted to arrive as it was given.
     """
-    remote = ["exec", "env", "AGENT_WORKTREES=1", "nvim", *nvim_args]
-    return ["ssh", host, "--", shlex.join(remote)]
+    remote = " ".join(["exec env AGENT_WORKTREES=1 nvim", *map(quote, nvim_args)])
+    return ["ssh", host, "--", remote]
+
+
+def quote(arg: str) -> str:
+    r"""arg as one word to both sh and fish.
+
+    fish, unlike sh, reads \\ and \' as escapes inside single quotes, so
+    shlex.quote isn't enough: ' and \ are each closed out of the single quotes,
+    the backslash into double quotes, where both shells read \\ as one.
+    """
+    return "'" + arg.replace("'", "'\"'\"'").replace("\\", "'\"\\\\\"'") + "'"
 
 
 if __name__ == "__main__":

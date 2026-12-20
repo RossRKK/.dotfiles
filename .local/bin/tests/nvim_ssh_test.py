@@ -30,6 +30,14 @@ def test_a_path_with_a_quote_reaches_nvim_whole(shell):
     assert remote_argv(shell, command[3]) == ["it's here.txt"]
 
 
+@pytest.mark.parametrize("shell", SHELLS)
+@pytest.mark.parametrize("arg", ["a\\b", "trail\\", "it's\\'", "$HOME `x` *"])
+def test_backslashes_and_shell_syntax_reach_nvim_unchanged(shell, arg):
+    command = nvim_ssh.ssh_command("prometheus", [arg])
+
+    assert remote_argv(shell, command[-1]) == [arg]
+
+
 def remote_argv(shell: str, remote_command: str) -> list[str]:
     """The arguments nvim gets when shell runs remote_command, with nvim swapped for printf."""
     shown = remote_command.replace(" nvim", " printf '%s\\0'", 1)
