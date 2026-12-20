@@ -155,6 +155,13 @@
           nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pytest ])) pkgs.git ];
         } "pytest -q -p no:cacheprovider ${./claude-skills/dream}/tests && touch $out";
 
+      # fish: the tests run nvim-ssh's quoting through the shell prometheus logs in to.
+      checks.x86_64-linux.nvim-ssh =
+        let pkgs = pkgsLinux "x86_64-linux"; in
+        pkgs.runCommand "nvim-ssh" {
+          nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pytest ])) pkgs.fish ];
+        } "pytest -q -p no:cacheprovider ${./.local/bin}/tests/nvim_ssh_test.py && touch $out";
+
       homeConfigurations."rossrkk@personal" = home-manager.lib.homeManagerConfiguration {
         pkgs = pkgsLinux "x86_64-linux";
         modules = [
