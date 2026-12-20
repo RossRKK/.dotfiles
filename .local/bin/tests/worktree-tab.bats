@@ -20,18 +20,25 @@ setup() {
 # unless "nosocket"; $SOURCE is how it got its name (the mod's /rename by default)
 # and $PROC_START when <pid> started (by default, when it really did).
 session() {
-  local socket='"/run/s.sock"' start
+  local socket='"/run/s.sock"' start cwd
   [ "${5-}" != nosocket ] || socket=null
   start=${PROC_START:-$(proc_start "$3")}
+  # Claude records its cwd with symlinks resolved (macOS's temp dir is under /private).
+  cwd=$(cd "$2" 2>/dev/null && pwd -P) || cwd=$2
   printf '{"pid":%s,"procStart":"%s","name":"%s","nameSource":"%s","cwd":"%s","startedAt":%s,"messagingSocketPath":%s}\n' \
-    "$3" "$start" "$1" "${SOURCE:-user}" "$2" "$4" "$socket" >"$sessions/$3.json"
+    "$3" "$start" "$1" "${SOURCE:-user}" "$cwd" "$4" "$socket" >"$sessions/$3.json"
 }
 
+# When <pid> started, as Claude records it: /proc's ticks, else (macOS) ps's start time.
 proc_start() {
   local stat
-  stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 0
-  stat=${stat##*) }
-  cut -d' ' -f20 <<<"$stat"
+  if [ -r /proc/self/stat ]; then
+    stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 0
+    stat=${stat##*) }
+    cut -d' ' -f20 <<<"$stat"
+  else
+    LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null || true
+  fi
 }
 
 @test "prints the name of the Claude in the worktree once it can be messaged" {

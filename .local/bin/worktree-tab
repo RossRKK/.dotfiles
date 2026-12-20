@@ -49,7 +49,8 @@ main() {
 # lands after, so only a name the rename set ("collision" when it was taken) counts.
 first_live_session() {
   local file dir
-  dir=$(realpath -m "$1")
+  # Resolved as Claude records its cwd (macOS's /tmp is /private/tmp); as given until it exists.
+  dir=$(cd "$1" 2>/dev/null && pwd -P) || dir=$1
   for file in "$sessions"/*.json; do
     [ -e "$file" ] || continue
     jq -c --arg dir "$dir" \
@@ -63,15 +64,28 @@ first_live_session() {
   done | jq -enr '[inputs] | min_by(.startedAt) | .name'
 }
 
-# Whether process <pid> is still the one that started at <start> (clock ticks
-# since boot, /proc/<pid>/stat's 22nd field): a crashed session's file outlives
-# it, and after a reboot its pid can belong to anything.
+# Whether process <pid> is still the one that started at <start>, the procStart
+# Claude recorded: a crashed session's file outlives it, and after a reboot its
+# pid can belong to anything.
 running() {
+  [ -n "$2" ] && [ "$(started "$1")" = "$(xargs <<<"$2")" ]
+}
+
+# When <pid> started, as Claude writes procStart: /proc/<pid>/stat's 22nd field
+# (clock ticks since boot) where there is a /proc, else ps's local start time
+# (macOS); nothing once it has exited.
+started() {
   local stat fields
-  stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
-  # Fields count from after the command name, which may hold spaces and parens.
-  read -ra fields <<<"${stat##*) }"
-  [ "${fields[19]}" = "$2" ]
+  if [ -r /proc/self/stat ]; then
+    stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 0
+    # Fields count from after the command name, which may hold spaces and parens.
+    read -ra fields <<<"${stat##*) }"
+    printf '%s' "${fields[19]}"
+  else
+    # Words rejoined by single spaces, as running compares them: ps pads the line
+    # and a day before the 10th.
+    LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | xargs
+  fi
 }
 
 # <text> as a vimscript string literal (JSON's string syntax is a subset).
