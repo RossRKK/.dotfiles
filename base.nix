@@ -251,5 +251,9 @@ in
       # claude-plugins/lib/process reads stdout targets with it off /proc, which
       # the tests force here; macOS ships its own.
       lsof
+    ]
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
+      # claim-colour's lock; Linux has util-linux's, macOS none.
+      flock
     ];
 }
