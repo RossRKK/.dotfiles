@@ -11,6 +11,16 @@ setup() {
   chmod +x "$ancestry"
 }
 
+# A failed case would leave its stand-in process running, and bats waits on it.
+teardown() {
+  kill $(jobs -p) 2>/dev/null || true
+}
+
+# <lstart> (ps's start time in the C locale and UTC) as YYYYMMDDhhmmss, by GNU's or BSD's date.
+utc_stamp() {
+  date -u -d "$1" +%Y%m%d%H%M%S 2>/dev/null || date -j -u -f '%a %b %e %T %Y' "$1" +%Y%m%d%H%M%S
+}
+
 # Runs <query> <args> with the helper loaded.
 query() {
   bash -c '. "$LIB" && "$@"' _ "$@"
@@ -63,7 +73,7 @@ started_matches_the_kernels_record() {
   pid=$!
   case $1 in
   proc) expected=$(cut -d' ' -f22 "/proc/$pid/stat") ;;
-  ps) expected=$(date -u -d "$(LC_ALL=C TZ=UTC0 ps -o lstart= -p "$pid")" +%Y%m%d%H%M%S) ;;
+  ps) expected=$(utc_stamp "$(LC_ALL=C TZ=UTC0 ps -o lstart= -p "$pid")") ;;
   esac
   run query process_started "$pid"
   kill "$pid"
@@ -83,7 +93,8 @@ outputs_lists_each_childs_stdout() {
   child=$!
   run query process_outputs "$BASHPID"
   kill "$child"
-  printf '%s\n' "${lines[@]}" | grep -qxF "$child $file"
+  # Both sources report the path with its symlinks resolved (macOS's /var is /private/var).
+  printf '%s\n' "${lines[@]}" | grep -qxF "$child $(realpath "$file")"
 }
 
 outputs_is_empty_for_a_process_without_children() {
@@ -92,7 +103,10 @@ outputs_is_empty_for_a_process_without_children() {
   [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
-for source in proc ps; do
+# /proc's cases only where there is one; ps's run everywhere.
+sources=ps
+[ ! -r /proc/self/stat ] || sources="proc ps"
+for source in $sources; do
   bats_test_function --description "$source: ancestry names the chain up to the claude above" -- ancestry_names_the_chain_up_to_the_claude_above "$source"
   bats_test_function --description "$source: ancestry keeps a name with spaces whole" -- ancestry_keeps_a_name_with_spaces_whole "$source"
   bats_test_function --description "$source: start time is a number fixed for the process" -- started_is_a_number_fixed_for_the_process "$source"
