@@ -162,7 +162,7 @@ start)
   ;;
 busy)
   state=busy
-  detail=$(get .prompt | sed -n '/[^[:space:]]/{p;q}' | cut -c1-120)
+  detail=$(get .prompt | sed -n '/[^[:space:]]/{p;q;}' | cut -c1-120)
   ;;
 ran)
   state=busy
@@ -227,7 +227,7 @@ stop)
   fi
   # The answer's end says what it's waiting on; its opening line, what it did.
   detail=$(printf '%s' "$text" | tail -c 400 | tr '\n' ' ' | sed -e 's/  */ /g' -e 's/^ *//' | tail -c 120)
-  summary=$(printf '%s' "$text" | sed -n '/[^[:space:]]/{s/^[#>*_[:space:]-]*//;p;q}' | cut -c1-160)
+  summary=$(printf '%s' "$text" | sed -n '/[^[:space:]]/{s/^[#>*_[:space:]-]*//;p;q;}' | cut -c1-160)
   ;;
 end)
   rm -f "$dir/$session.json" "$dir/$session".*.task
