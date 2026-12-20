@@ -39,11 +39,11 @@
     "fishmonger": {
       "flake": false,
       "locked": {
-        "lastModified": 1797440803,
-        "narHash": "sha256-nrCfitrYV3qXjyqFDu0/2EHYmjlksfIvN9GJD+LO/tE=",
+        "lastModified": 1797780472,
+        "narHash": "sha256-9XfJjLr2Xlu6L6jNFOSXv8XMOhWy9c4GGllZvQD/7q8=",
         "owner": "RossRKK",
         "repo": "fishmonger.nvim",
-        "rev": "57f3774741ccb9bff4e9a4956217806e5996270d",
+        "rev": "a8ea5687bb7609c86e0e1c02f11f8a85cc69249b",
         "type": "github"
       },
       "original": {
